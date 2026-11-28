@@ -24,7 +24,10 @@ let contagensDisponiveis = true;
 let sessoes = [];
 let sessaoAtual = null;
 let contagens = {};
-let localAtual = "geladeira";
+// Local nominal da sessão (as regras exigem um valor). A vistoria é única:
+// cada contagem guarda o seu próprio local (geladeira ou seco).
+const LOCAL_SESSAO = "geladeira";
+const LOCAIS = ["geladeira", "seco"];
 let planoImportacao = null;
 
 const ROTULO_LOCAL = { geladeira: "Geladeira", seco: "Parte seca" };
@@ -62,9 +65,8 @@ function produtoEstaNoLocal(produto, local) {
     : (produto.localEstoque ? [produto.localEstoque] : []);
   return locais.includes(local);
 }
-function produtosDoLocal() {
-  // A vistoria lista todos os produtos ativos, mesmo os que ainda não têm
-  // local definido. O local só indica quais contagens são obrigatórias.
+function produtosDaVistoria() {
+  // A vistoria lista todos os produtos ativos, tenham ou não local definido.
   return produtos.filter(p => {
     if (p.ativo === false) return false;
     // A sessão guarda o foco escolhido no início. Campos ausentes em sessões
@@ -74,16 +76,29 @@ function produtosDoLocal() {
     return true;
   });
 }
-function produtosObrigatoriosDoLocal() {
-  return produtosDoLocal().filter(p => produtoEstaNoLocal(p, localAtual));
+function chaveContagem(produtoId, local) { return produtoId + "|" + local; }
+// Contagens obrigatórias: cada produto precisa de contagem nos locais em que já está cadastrado.
+function contagensPendentes() {
+  const pendentes = [];
+  produtosDaVistoria().forEach(p => LOCAIS.forEach(local => {
+    if (produtoEstaNoLocal(p, local) && !contagens[chaveContagem(p.id, local)]) pendentes.push({ produto:p, local });
+  }));
+  return pendentes;
+}
+function contagensDaVistoria() {
+  const ids = new Set(produtosDaVistoria().map(p => p.id));
+  return Object.values(contagens).filter(c => ids.has(c.produtoId) && LOCAIS.includes(c.local));
+}
+function descreverPendentes(pendentes, max) {
+  return pendentes.slice(0, max).map(x => nomeApresentacao(x.produto) + " (" + ROTULO_LOCAL[x.local].toLowerCase() + ")").join(", ");
 }
 function obterSessaoLocal() {
-  return sessoes.filter(s => s.local === localAtual && s.status !== "finalizada")
+  return sessoes.filter(s => s.status !== "finalizada")
     .sort((a,b) => dataMillis(b.updatedAt || b.createdAt) - dataMillis(a.updatedAt || a.createdAt))[0] || null;
 }
 
 function obterUltimaSessaoFinalizadaLocal() {
-  return sessoes.filter(s => s.local === localAtual && s.status === "finalizada")
+  return sessoes.filter(s => s.status === "finalizada")
     .sort((a,b) => dataMillis(b.finalizadaEm || b.updatedAt || b.createdAt) - dataMillis(a.finalizadaEm || a.updatedAt || a.createdAt))[0] || null;
 }
 function formatarDataHora(valor) {
@@ -120,32 +135,7 @@ protegerPagina(async ({ estabelecimento, user }) => {
 
 document.getElementById("form-transferencia")?.addEventListener("submit", transferirEstoque);
 
-const segGeladeira = document.getElementById("seg-geladeira");
-const segSeco = document.getElementById("seg-seco");
-segGeladeira.addEventListener("click", () => mudarLocal("geladeira"));
-segSeco.addEventListener("click", () => mudarLocal("seco"));
 campoBusca.addEventListener("input", renderizarLista);
-
-async function mudarLocal(local) {
-  localAtual = local;
-  const seletorLocal = document.getElementById("np-local-estoque");
-  if (seletorLocal) seletorLocal.value = local;
-  segGeladeira.classList.toggle("ativo", local === "geladeira");
-  segGeladeira.setAttribute("aria-selected", String(local === "geladeira"));
-  segSeco.classList.toggle("ativo", local === "seco");
-  segSeco.setAttribute("aria-selected", String(local === "seco"));
-  sessaoAtual = obterSessaoLocal();
-  contagensDisponiveis = true;
-  try {
-    await carregarContagensDaSessao();
-  } catch (erro) {
-    contagensDisponiveis = false;
-    contagens = {};
-    console.error("Contagens da vistoria indisponíveis:", erro);
-    mostrarToast("Não foi possível ler as contagens existentes. A vistoria foi bloqueada para evitar sobrescrever dados.", "erro");
-  }
-  renderizarTudo();
-}
 
 async function carregarTudo() {
   // Produtos, saldos e sessões são dados essenciais para operar a tela.
@@ -229,7 +219,7 @@ async function carregarContagensDaSessao() {
   contagens = {};
   if (!sessaoAtual) return;
   const snap = await getDocs(query(collection(db, "contagensEstoque"), where("estabelecimentoId", "==", estabelecimentoAtual.id), where("sessaoId", "==", sessaoAtual.id)));
-  snap.forEach(d => { contagens[d.data().produtoId] = { id:d.id, ...d.data() }; });
+  snap.forEach(d => { const c = d.data(); contagens[chaveContagem(c.produtoId, c.local)] = { id:d.id, ...c }; });
 }
 
 function renderizarTudo() {
@@ -622,12 +612,12 @@ document.getElementById("btn-copiar-lista").addEventListener("click", async () =
 });
 
 function atualizarResumo() {
-  const produtosLocais = produtosDoLocal();
-  const contadosLocais = Object.values(contagens).filter(c => c.local === localAtual && produtosLocais.some(p => p.id === c.produtoId)).length;
-  document.getElementById("resumo-produtos").textContent = String(produtosLocais.length);
-  document.getElementById("resumo-contados").textContent = String(contadosLocais);
+  const produtosLista = produtosDaVistoria();
+  const contados = new Set(contagensDaVistoria().map(c => c.produtoId)).size;
+  document.getElementById("resumo-produtos").textContent = String(produtosLista.length);
+  document.getElementById("resumo-contados").textContent = String(contados);
   document.getElementById("resumo-data").textContent = sessaoAtual
-    ? "Sessão atual: " + ROTULO_LOCAL[localAtual] + ". Confira os itens pendentes antes de finalizar."
+    ? "Vistoria em andamento. Confira os itens pendentes antes de finalizar."
     : "Nenhuma contagem em andamento. Inicie uma vistoria física para registrar as quantidades reais.";
 }
 
@@ -648,14 +638,14 @@ function renderizarSessao() {
       ? '<p class="legenda">Última vistoria finalizada em ' + formatarDataHora(ultimaFinalizada.finalizadaEm || ultimaFinalizada.updatedAt || ultimaFinalizada.createdAt) +
         (Number.isFinite(Number(ultimaFinalizada.quantidadeItensContados)) ? ' · ' + Number(ultimaFinalizada.quantidadeItensContados) + ' produtos registrados.' : '.') +
         '</p>'
-      : '<p class="legenda">Nenhuma vistoria anterior registrada neste local.</p>';
+      : '<p class="legenda">Nenhuma vistoria anterior registrada.</p>';
     const produtosDisponiveis = produtos.filter(p => p.ativo !== false);
     const opcoesUnicas = campo => [...new Set(produtosDisponiveis.map(p => String(p[campo] || "").trim()).filter(Boolean))]
       .sort((a,b) => a.localeCompare(b, "pt-BR", {sensitivity:"base"}));
     const opcoesSelect = (campo, rotuloTodos) => '<option value="">' + rotuloTodos + '</option>' +
       opcoesUnicas(campo).map(valor => '<option value="' + esc(valor) + '">' + esc(valor) + '</option>').join("");
-    painelSessao.innerHTML = '<h2>Vistoria: ' + esc(ROTULO_LOCAL[localAtual]) + '</h2>' + resumoAnterior +
-      '<p class="legenda">Escolha o grupo físico que vai conferir agora. A lista mostra todos os produtos cadastrados desse foco. Os cadastrados neste local precisam ser contados; os demais são opcionais.</p>' +
+    painelSessao.innerHTML = '<h2>Vistoria de estoque</h2>' + resumoAnterior +
+      '<p class="legenda">Escolha o grupo que vai conferir agora. Cada produto aparece uma vez, com um campo para a geladeira e outro para a parte seca. Os locais em que o produto já está cadastrado precisam ser preenchidos (use Zerou se não houver); o outro local é opcional.</p>' +
       '<div class="stock-form-grid stock-vistoria-filtros">' +
       '<div><label for="filtro-inicio-categoria">Tipo</label><select id="filtro-inicio-categoria">' + opcoesSelect("categoria", "Todos os tipos") + '</select></div>' +
       '<div><label for="filtro-inicio-embalagem">Embalagem</label><select id="filtro-inicio-embalagem">' + opcoesSelect("embalagem", "Todas as embalagens") + '</select></div></div>' +
@@ -664,11 +654,11 @@ function renderizarSessao() {
     document.getElementById("btn-iniciar").addEventListener("click", iniciarSessao);
     return;
   }
-  const produtosLocais = produtosDoLocal();
-  const contados = Object.values(contagens).filter(c => c.local === localAtual && produtosLocais.some(p => p.id === c.produtoId)).length;
+  const produtosLocais = produtosDaVistoria();
+  const contados = new Set(contagensDaVistoria().map(c => c.produtoId)).size;
   const focoSessao = [sessaoAtual.categoriaFiltro, sessaoAtual.embalagemFiltro].filter(Boolean).join(" · ") || "Todos os produtos cadastrados";
-  painelSessao.innerHTML = '<h2>Vistoria: ' + esc(ROTULO_LOCAL[localAtual]) + '</h2>' +
-    '<p class="legenda">Foco: <strong>' + esc(focoSessao) + '</strong> · Iniciada em ' + formatarDataHora(sessaoAtual.createdAt) + ' · ' + contados + ' de ' + produtosLocais.length + ' apresentações contadas.</p>' +
+  painelSessao.innerHTML = '<h2>Vistoria de estoque</h2>' +
+    '<p class="legenda">Foco: <strong>' + esc(focoSessao) + '</strong> · Iniciada em ' + formatarDataHora(sessaoAtual.createdAt) + ' · ' + contados + ' de ' + produtosLocais.length + ' apresentações com alguma contagem.</p>' +
     '<p><span class="selo ' + (sessaoAtual.status === "aguardando_revisao" ? "selo--atencao" : "selo--normal") + '">' + (sessaoAtual.status === "aguardando_revisao" ? "Aguardando revisão" : "Em andamento") + '</span></p>';
   if (sessaoAtual.status === "aguardando_revisao") {
     painelRevisao.hidden = false;
@@ -690,11 +680,11 @@ async function iniciarSessao() {
     const categoriaFiltro = document.getElementById("filtro-inicio-categoria")?.value || "";
     const embalagemFiltro = document.getElementById("filtro-inicio-embalagem")?.value || "";
     const ref = await addDoc(collection(db, "vistoriasEstoque"), {
-      estabelecimentoId: estabelecimentoAtual.id, local:localAtual, status:"em_andamento",
+      estabelecimentoId: estabelecimentoAtual.id, local:LOCAL_SESSAO, status:"em_andamento",
       categoriaFiltro, embalagemFiltro,
       criadaPor:usuarioAtual?.uid || null, criadaEm:serverTimestamp(), createdAt:now, updatedAt:serverTimestamp()
     });
-    sessaoAtual = { id:ref.id, estabelecimentoId:estabelecimentoAtual.id, local:localAtual, status:"em_andamento",
+    sessaoAtual = { id:ref.id, estabelecimentoId:estabelecimentoAtual.id, local:LOCAL_SESSAO, status:"em_andamento",
       categoriaFiltro, embalagemFiltro, createdAt:now, updatedAt:now };
     sessoes.push(sessaoAtual);
     contagens = {};
@@ -716,26 +706,33 @@ function renderizarLista() {
     return;
   }
   const busca = campoBusca.value.trim().toLocaleLowerCase("pt-BR");
-  const visiveis = produtosDoLocal().filter(p => nomeApresentacao(p).toLocaleLowerCase("pt-BR").includes(busca) || String(p.codigoBarras || "").includes(busca));
+  const visiveis = produtosDaVistoria().filter(p => nomeApresentacao(p).toLocaleLowerCase("pt-BR").includes(busca) || String(p.codigoBarras || "").includes(busca));
   lista.innerHTML = "";
   if (!visiveis.length) {
     lista.insertAdjacentHTML("beforeend", '<p class="mensagem-vazio">Nenhum produto encontrado. Confira a busca ou use o cadastro rápido abaixo.</p>');
     return;
   }
   visiveis.forEach(p => {
-    const count = contagens[p.id];
     const old = estoqueMap[p.id] || {geladeira:0,seco:0};
+    const faltam = LOCAIS.filter(l => produtoEstaNoLocal(p, l) && !contagens[chaveContagem(p.id, l)]);
+    const contouAlgum = LOCAIS.some(l => contagens[chaveContagem(p.id, l)]);
+    const selo = faltam.length ? ["selo--sem-validade","Pendente"] : (contouAlgum ? ["selo--normal","Contado"] : ["selo--sem-validade","Opcional"]);
+    const blocoLocal = local => {
+      const count = contagens[chaveContagem(p.id, local)];
+      const idCampo = "q-" + p.id + "-" + local;
+      return '<div class="stock-item-meta"><strong>' + esc(ROTULO_LOCAL[local]) + '</strong> · saldo anterior: ' + numero(old[local]) + (produtoEstaNoLocal(p, local) ? "" : " · opcional") + '</div>' +
+        '<div class="stock-item-controls"><label for="' + esc(idCampo) + '">Quantidade física</label><input id="' + esc(idCampo) + '" type="number" min="0" step="1" inputmode="numeric" value="' + (count ? numero(count.quantidade) : '') + '" placeholder="Não contado" /><button type="button" class="btn stock-save-count" data-id="' + esc(p.id) + '" data-local="' + local + '">' + (count ? "Atualizar contagem" : "Salvar contagem") + '</button><button type="button" class="btn-secundario stock-zero-count" data-id="' + esc(p.id) + '" data-local="' + local + '">Zerou</button></div>';
+    };
     const row = document.createElement("article");
-    row.className = "stock-item" + (count ? " stock-item--contado" : "");
-    row.innerHTML = '<div class="stock-item-head"><div><strong>' + esc(nomeApresentacao(p)) + '</strong><small>' + esc(p.categoria || "Sem categoria") + '</small></div><span class="selo ' + (count ? "selo--normal" : "selo--sem-validade") + '">' + (count ? "Contado" : "Pendente") + '</span></div>' +
-      '<div class="stock-item-meta">Saldo anterior em ' + esc(ROTULO_LOCAL[localAtual]) + ': ' + numero(old[localAtual]) + (p.estoqueMinimo != null ? ' · Mínimo: ' + numero(p.estoqueMinimo) : '') + '</div>' +
-      '<div class="stock-item-controls"><label for="q-' + esc(p.id) + '">Quantidade física</label><input id="q-' + esc(p.id) + '" type="number" min="0" step="1" inputmode="numeric" value="' + (count ? numero(count.quantidade) : '') + '" placeholder="Não contado" /><button type="button" class="btn stock-save-count" data-id="' + esc(p.id) + '">' + (count ? "Atualizar contagem" : "Salvar contagem") + '</button><button type="button" class="btn-secundario stock-zero-count" data-id="' + esc(p.id) + '">Zerou</button></div>' +
+    row.className = "stock-item" + (contouAlgum ? " stock-item--contado" : "");
+    row.innerHTML = '<div class="stock-item-head"><div><strong>' + esc(nomeApresentacao(p)) + '</strong><small>' + esc(p.categoria || "Sem categoria") + (p.estoqueMinimo != null ? ' · Mínimo: ' + numero(p.estoqueMinimo) : '') + '</small></div><span class="selo ' + selo[0] + '">' + selo[1] + '</span></div>' +
+      LOCAIS.map(blocoLocal).join("") +
       '<button type="button" class="btn-texto stock-entry-toggle" data-id="' + esc(p.id) + '">Registrar entrada (+)</button>' +
-      '<div class="stock-entry-form" data-form-id="' + esc(p.id) + '" hidden><label>Quantidade recebida</label><input class="stock-entry-q" type="number" min="1" step="1" inputmode="numeric" placeholder="Ex.: 12" /><label>Vencimento (opcional)</label><input class="stock-entry-date" type="date" /><button type="button" class="btn stock-entry-save" data-id="' + esc(p.id) + '">Salvar entrada</button></div>';
+      '<div class="stock-entry-form" data-form-id="' + esc(p.id) + '" hidden><label>Local da entrada</label><select class="stock-entry-local"><option value="geladeira">Geladeira</option><option value="seco">Parte seca</option></select><label>Quantidade recebida</label><input class="stock-entry-q" type="number" min="1" step="1" inputmode="numeric" placeholder="Ex.: 12" /><label>Vencimento (opcional)</label><input class="stock-entry-date" type="date" /><button type="button" class="btn stock-entry-save" data-id="' + esc(p.id) + '">Salvar entrada</button></div>';
     lista.appendChild(row);
   });
-  lista.querySelectorAll(".stock-save-count").forEach(btn => btn.addEventListener("click", () => salvarContagem(btn.dataset.id, btn)));
-  lista.querySelectorAll(".stock-zero-count").forEach(btn => btn.addEventListener("click", () => salvarContagem(btn.dataset.id, btn, 0)));
+  lista.querySelectorAll(".stock-save-count").forEach(btn => btn.addEventListener("click", () => salvarContagem(btn.dataset.id, btn.dataset.local, btn)));
+  lista.querySelectorAll(".stock-zero-count").forEach(btn => btn.addEventListener("click", () => salvarContagem(btn.dataset.id, btn.dataset.local, btn, 0)));
   lista.querySelectorAll(".stock-entry-toggle").forEach(btn => btn.addEventListener("click", () => {
     const form = lista.querySelector('[data-form-id="' + btn.dataset.id + '"]');
     form.hidden = !form.hidden;
@@ -744,9 +741,9 @@ function renderizarLista() {
   lista.querySelectorAll(".stock-entry-save").forEach(btn => btn.addEventListener("click", () => salvarEntradaDaLinha(btn.dataset.id, btn)));
 }
 
-async function salvarContagem(produtoId, botao, quantidadeForcada = null) {
+async function salvarContagem(produtoId, local, botao, quantidadeForcada = null) {
   const produto = produtos.find(p => p.id === produtoId);
-  const input = document.getElementById("q-" + produtoId);
+  const input = document.getElementById("q-" + produtoId + "-" + local);
   const valorInformado = quantidadeForcada === null ? input?.value : quantidadeForcada;
   if (!produto || valorInformado === "" || !Number.isInteger(Number(valorInformado)) || Number(valorInformado) < 0) {
     mostrarToast("Informe uma quantidade inteira igual ou maior que zero.", "erro");
@@ -758,15 +755,15 @@ async function salvarContagem(produtoId, botao, quantidadeForcada = null) {
   const original = botao.textContent;
   botao.textContent = "Salvando…";
   const contadoEm = Timestamp.now();
-  const id = sessaoAtual.id + "_" + produtoId;
+  const id = sessaoAtual.id + "_" + produtoId + "_" + local;
   try {
     await setDoc(doc(db, "contagensEstoque", id), {
       estabelecimentoId:estabelecimentoAtual.id, sessaoId:sessaoAtual.id, produtoId,
-      produtoNome:nomeApresentacao(produto), local:localAtual, quantidade:quantidadeContada,
+      produtoNome:nomeApresentacao(produto), local, quantidade:quantidadeContada,
       contadoEm, contadoPor:usuarioAtual?.uid || null, atualizadoEm:serverTimestamp()
     });
     await updateDoc(doc(db, "vistoriasEstoque", sessaoAtual.id), {updatedAt:serverTimestamp(), status:"em_andamento"});
-    contagens[produtoId] = {id, estabelecimentoId:estabelecimentoAtual.id, sessaoId:sessaoAtual.id, produtoId, produtoNome:nomeApresentacao(produto), local:localAtual, quantidade:quantidadeContada, contadoEm};
+    contagens[chaveContagem(produtoId, local)] = {id, estabelecimentoId:estabelecimentoAtual.id, sessaoId:sessaoAtual.id, produtoId, produtoNome:nomeApresentacao(produto), local, quantidade:quantidadeContada, contadoEm};
     sessaoAtual.status = "em_andamento";
     mostrarToast("Contagem salva. Você pode continuar depois.", "ok");
     renderizarTudo();
@@ -780,14 +777,11 @@ async function salvarContagem(produtoId, botao, quantidadeForcada = null) {
 
 document.getElementById("btn-revisar").addEventListener("click", async () => {
   if (!sessaoAtual) { mostrarToast("Inicie uma vistoria antes de revisar.", "erro"); return; }
-  const listados = produtosDoLocal();
-  const idsListados = new Set(listados.map(p => p.id));
-  const idsContados = new Set(Object.values(contagens).filter(c => c.local === localAtual && idsListados.has(c.produtoId)).map(c => c.produtoId));
-  const pendentes = produtosObrigatoriosDoLocal().filter(p => !idsContados.has(p.id));
-  if (!listados.length) { mostrarToast("Não há produtos ativos cadastrados. Cadastre produtos na aba Produtos.", "erro"); return; }
-  if (!idsContados.size) { mostrarToast("Conte ao menos um produto antes de revisar.", "erro"); return; }
+  if (!produtosDaVistoria().length) { mostrarToast("Não há produtos ativos cadastrados. Cadastre produtos na aba Produtos.", "erro"); return; }
+  if (!contagensDaVistoria().length) { mostrarToast("Conte ao menos um produto antes de revisar.", "erro"); return; }
+  const pendentes = contagensPendentes();
   if (pendentes.length) {
-    mostrarToast("Ainda faltam " + pendentes.length + " produto(s). Conte a quantidade ou use Zerou: " + pendentes.slice(0,3).map(nomeApresentacao).join(", "), "erro");
+    mostrarToast("Ainda faltam " + pendentes.length + " contagem(ns). Conte a quantidade ou use Zerou: " + descreverPendentes(pendentes, 3), "erro");
     return;
   }
   try {
@@ -811,25 +805,23 @@ document.getElementById("btn-voltar-contagem").addEventListener("click", async (
 
 function renderizarRevisao() {
   if (!sessaoAtual) return;
-  const idsListados = new Set(produtosDoLocal().map(p => p.id));
-  const itens = Object.values(contagens).filter(c => c.local === localAtual && idsListados.has(c.produtoId));
-  const ids = new Set(itens.map(c => c.produtoId));
-  const pendentes = produtosObrigatoriosDoLocal().filter(p => !ids.has(p.id));
-  document.getElementById("texto-revisao").textContent = "Confira as quantidades. Os produtos cadastrados neste local precisam ter uma contagem explícita (use Zerou quando não houver unidades); os demais só entram se você contou.";
+  const itens = contagensDaVistoria();
+  const pendentes = contagensPendentes();
+  document.getElementById("texto-revisao").textContent = "Confira as quantidades. Os locais em que o produto já está cadastrado precisam ter contagem explícita (use Zerou quando não houver unidades); o outro local só entra se você contou.";
   const box = document.getElementById("resumo-revisao");
-  box.innerHTML = '<div class="stock-review-stats"><strong>' + itens.length + ' contados</strong><strong>' + pendentes.length + ' pendentes</strong><strong>' + itens.filter(c => numero(c.quantidade) === 0).length + ' com zero</strong></div>';
-  itens.sort((a,b) => String(a.produtoNome).localeCompare(String(b.produtoNome),"pt-BR")).forEach(c => {
-    const antigo = numero((estoqueMap[c.produtoId] || {})[localAtual]);
+  box.innerHTML = '<div class="stock-review-stats"><strong>' + itens.length + ' contagens</strong><strong>' + pendentes.length + ' pendentes</strong><strong>' + itens.filter(c => numero(c.quantidade) === 0).length + ' com zero</strong></div>';
+  itens.sort((a,b) => String(a.produtoNome).localeCompare(String(b.produtoNome),"pt-BR") || a.local.localeCompare(b.local)).forEach(c => {
+    const antigo = numero((estoqueMap[c.produtoId] || {})[c.local]);
     const div = document.createElement("div");
     div.className = "stock-review-row";
     const diferenca = numero(c.quantidade)-antigo;
-    div.innerHTML = '<span><strong>' + esc(c.produtoNome) + '</strong><small>Anterior: ' + antigo + ' · Contado: ' + numero(c.quantidade) + '</small></span><strong>' + (diferenca > 0 ? "+" : "") + diferenca + '</strong>';
+    div.innerHTML = '<span><strong>' + esc(c.produtoNome) + ' · ' + esc(ROTULO_LOCAL[c.local]) + '</strong><small>Anterior: ' + antigo + ' · Contado: ' + numero(c.quantidade) + '</small></span><strong>' + (diferenca > 0 ? "+" : "") + diferenca + '</strong>';
     box.appendChild(div);
   });
   if (pendentes.length) {
     const p = document.createElement("p");
     p.className = "aviso-erro";
-    p.textContent = "Ainda não contados: " + pendentes.map(nomeApresentacao).join(", ") + ". Volte à contagem e informe a quantidade ou use Zerou.";
+    p.textContent = "Ainda não contados: " + descreverPendentes(pendentes, 50) + ". Volte à contagem e informe a quantidade ou use Zerou.";
     box.appendChild(p);
   }
 }
@@ -842,13 +834,11 @@ async function finalizarSessao() {
     mostrarToast("Não é seguro finalizar sem consultar o histórico de movimentos. Atualize a página e tente novamente.", "erro");
     return;
   }
-  const idsListados = new Set(produtosDoLocal().map(p => p.id));
-  const itens = Object.values(contagens).filter(c => c.local === localAtual && idsListados.has(c.produtoId));
-  const idsContados = new Set(itens.map(c => c.produtoId));
-  const pendentes = produtosObrigatoriosDoLocal().filter(p => !idsContados.has(p.id));
+  const itens = contagensDaVistoria();
+  const pendentes = contagensPendentes();
   if (!itens.length) { mostrarToast("Nenhum produto foi contado nesta vistoria.", "erro"); return; }
-  if (pendentes.length) { mostrarToast("Não é possível finalizar: ainda faltam " + pendentes.length + " produto(s) sem contagem explícita.", "erro"); return; }
-  if (!window.confirm("Aplicar " + itens.length + " contagens à " + ROTULO_LOCAL[localAtual].toLowerCase() + "?")) return;
+  if (pendentes.length) { mostrarToast("Não é possível finalizar: ainda faltam " + pendentes.length + " contagem(ns) obrigatória(s).", "erro"); return; }
+  if (!window.confirm("Aplicar " + itens.length + " contagens aos saldos de estoque?")) return;
   const botao = document.getElementById("btn-finalizar");
   botao.disabled = true;
   botao.textContent = "Aplicando…";
@@ -856,17 +846,17 @@ async function finalizarSessao() {
     const snap = await getDocs(query(collection(db,"movimentosEstoque"),where("estabelecimentoId","==",estabelecimentoAtual.id)));
     const movimentosJaAplicados = new Set(snap.docs.map(d => d.id));
     const freshMovs = snap.docs.map(d => d.data());
-    // Cada produto usa um ID determinístico para a aplicação da contagem.
+    // Cada contagem usa um ID determinístico (sessão + produto + local) para a aplicação.
     // Se um lote anterior já foi confirmado, ele não pode ser aplicado outra vez.
-    const itensPendentes = itens.filter(c => !movimentosJaAplicados.has(sessaoAtual.id + "_" + c.produtoId));
+    const itensPendentes = itens.filter(c => !movimentosJaAplicados.has(sessaoAtual.id + "_" + c.produtoId + "_" + c.local));
     const plano = itensPendentes.map(c => {
       const contagemMs = dataMillis(c.contadoEm);
-      const posteriores = freshMovs.filter(m => m.produtoId === c.produtoId && dataMillis(m.registradoEm) > contagemMs && m.local === localAtual && ["entrada","perda","vencido","ajuste","venda","transferencia_saida","transferencia_entrada"].includes(m.tipo));
+      const posteriores = freshMovs.filter(m => m.produtoId === c.produtoId && dataMillis(m.registradoEm) > contagemMs && m.local === c.local && ["entrada","perda","vencido","ajuste","venda","transferencia_saida","transferencia_entrada"].includes(m.tipo));
       const delta = posteriores.reduce((sum,m) => sum + numero(m.delta),0);
       return {...c, deltaPosterior:delta, quantidadeFinal:numero(c.quantidade)+delta};
     });
     const impossiveis = plano.filter(c => c.quantidadeFinal < 0);
-    if (impossiveis.length) throw new Error("Há perdas posteriores maiores que a quantidade contada para: " + impossiveis.map(c=>c.produtoNome).join(", ") + ". Reconfira esses itens.");
+    if (impossiveis.length) throw new Error("Há perdas posteriores maiores que a quantidade contada para: " + impossiveis.map(c=>c.produtoNome + " (" + ROTULO_LOCAL[c.local].toLowerCase() + ")").join(", ") + ". Reconfira esses itens.");
     for (let i=0; i<plano.length; i+=150) {
       const batch = writeBatch(db);
       plano.slice(i,i+150).forEach(c => {
@@ -875,29 +865,44 @@ async function finalizarSessao() {
         const ultimaContagem = ultimaAtual > dataMillis(c.contadoEm) ? atual.ultimaContagemEm : c.contadoEm;
         batch.set(doc(db,"estoque",c.produtoId), {
           estabelecimentoId:estabelecimentoAtual.id, produtoId:c.produtoId, produtoNome:c.produtoNome,
-          [localAtual]:c.quantidadeFinal, ultimaContagemEm:ultimaContagem, atualizadoEm:serverTimestamp()
+          [c.local]:c.quantidadeFinal, ultimaContagemEm:ultimaContagem, atualizadoEm:serverTimestamp()
         }, {merge:true});
-        // Produto encontrado com saldo num local que ainda não estava no cadastro:
-        // registra o local para que ele apareça nos gráficos e saldos desse local.
-        const produtoContado = produtos.find(p => p.id === c.produtoId);
-        if (produtoContado && c.quantidadeFinal > 0 && !produtoEstaNoLocal(produtoContado, localAtual)) {
-          const locaisAtuais = Array.isArray(produtoContado.locaisEstoque) && produtoContado.locaisEstoque.length
-            ? produtoContado.locaisEstoque
-            : ([produtoContado.localEstoque].filter(l => ["geladeira","seco"].includes(l)));
-          const dadosLocal = { locaisEstoque:[...new Set([...locaisAtuais, localAtual])], atualizadoEm:serverTimestamp() };
-          if (!["geladeira","seco"].includes(produtoContado.localEstoque)) dadosLocal.localEstoque = localAtual;
-          batch.update(doc(db,"produtos",c.produtoId), dadosLocal);
-        }
         // ID determinístico: se o lote de saldo for salvo e a atualização da sessão
         // falhar, uma nova tentativa sobrescreve o mesmo movimento em vez de duplicá-lo.
-        batch.set(doc(db,"movimentosEstoque", sessaoAtual.id + "_" + c.produtoId), {
+        batch.set(doc(db,"movimentosEstoque", sessaoAtual.id + "_" + c.produtoId + "_" + c.local), {
           estabelecimentoId:estabelecimentoAtual.id, produtoId:c.produtoId, produtoNome:c.produtoNome,
-          local:localAtual, tipo:"contagem", delta:c.quantidadeFinal-numero(atual[localAtual]),
+          local:c.local, tipo:"contagem", delta:c.quantidadeFinal-numero(atual[c.local]),
           quantidadeContada:numero(c.quantidade), deltaMovimentacoesPosteriores:c.deltaPosterior,
           sessaoId:sessaoAtual.id, origem:"vistoria-estoque", registradoEm:serverTimestamp()
         });
       });
       await batch.commit();
+    }
+    // Produto contado com saldo num local que ainda não estava no cadastro passa a
+    // constar nele (aparece nos gráficos e saldos desse local). As atualizações de
+    // um mesmo produto são reunidas para não sobrescrever uma à outra.
+    const locaisNovos = new Map();
+    plano.forEach(c => {
+      const produtoContado = produtos.find(pr => pr.id === c.produtoId);
+      if (produtoContado && c.quantidadeFinal > 0 && !produtoEstaNoLocal(produtoContado, c.local)) {
+        if (!locaisNovos.has(c.produtoId)) locaisNovos.set(c.produtoId, new Set());
+        locaisNovos.get(c.produtoId).add(c.local);
+      }
+    });
+    const idsProdutosAtualizar = [...locaisNovos.keys()];
+    for (let i=0; i<idsProdutosAtualizar.length; i+=150) {
+      const batchProdutos = writeBatch(db);
+      idsProdutosAtualizar.slice(i,i+150).forEach(id => {
+        const produtoContado = produtos.find(pr => pr.id === id);
+        const locaisAtuais = Array.isArray(produtoContado.locaisEstoque) && produtoContado.locaisEstoque.length
+          ? produtoContado.locaisEstoque
+          : [produtoContado.localEstoque].filter(l => LOCAIS.includes(l));
+        const novos = [...locaisNovos.get(id)];
+        const dadosLocal = { locaisEstoque:[...new Set([...locaisAtuais, ...novos])], atualizadoEm:serverTimestamp() };
+        if (!LOCAIS.includes(produtoContado.localEstoque)) dadosLocal.localEstoque = novos[0];
+        batchProdutos.update(doc(db,"produtos",id), dadosLocal);
+      });
+      await batchProdutos.commit();
     }
     await updateDoc(doc(db,"vistoriasEstoque",sessaoAtual.id), {status:"finalizada",finalizadaEm:serverTimestamp(),updatedAt:serverTimestamp(),quantidadeItensContados:itens.length});
     mostrarToast("Vistoria finalizada e saldos aplicados.", "ok");
@@ -962,7 +967,7 @@ document.getElementById("form-novo-produto-estoque").addEventListener("submit", 
     renderizarLista();
     preencherFiltrosListaWhatsApp();
     mostrarToast("Produto cadastrado. Agora informe a quantidade física.", "ok");
-    document.getElementById("q-"+ref.id)?.focus();
+    document.getElementById("q-"+ref.id+"-"+localProduto)?.focus();
   } catch (erro) {
     console.error(erro);
     mostrarToast("Não foi possível cadastrar o produto.", "erro");
@@ -973,6 +978,7 @@ async function salvarEntradaDaLinha(produtoId, botao) {
   const form = lista.querySelector('[data-form-id="' + produtoId + '"]');
   const quantidade = Number(form.querySelector(".stock-entry-q").value);
   const vencimento = form.querySelector(".stock-entry-date").value;
+  const localEntrada = form.querySelector(".stock-entry-local").value;
   const produto = produtos.find(p => p.id === produtoId);
   if (!produto || !Number.isInteger(quantidade) || quantidade < 1) {
     mostrarToast("Informe uma quantidade recebida inteira maior que zero.", "erro");
@@ -980,8 +986,8 @@ async function salvarEntradaDaLinha(produtoId, botao) {
   }
   botao.disabled = true;
   try {
-    await registrarEntrada(produto, quantidade, vencimento);
-    mostrarToast("Entrada de " + quantidade + " unidades registrada em " + ROTULO_LOCAL[localAtual] + ".", "ok");
+    await registrarEntrada(produto, quantidade, vencimento, localEntrada);
+    mostrarToast("Entrada de " + quantidade + " unidades registrada em " + ROTULO_LOCAL[localEntrada] + ".", "ok");
     renderizarTudo();
   } catch (erro) {
     console.error(erro);
@@ -990,26 +996,26 @@ async function salvarEntradaDaLinha(produtoId, botao) {
   }
 }
 
-async function registrarEntrada(produto, quantidade, dataVencimento) {
+async function registrarEntrada(produto, quantidade, dataVencimento, local) {
   const batch = writeBatch(db);
   const atual = estoqueMap[produto.id] || {geladeira:0,seco:0};
   batch.set(doc(db,"estoque",produto.id), {
     estabelecimentoId:estabelecimentoAtual.id, produtoId:produto.id, produtoNome:nomeApresentacao(produto),
-    [localAtual]:increment(quantidade), atualizadoEm:serverTimestamp()
+    [local]:increment(quantidade), atualizadoEm:serverTimestamp()
   }, {merge:true});
   batch.set(doc(collection(db,"movimentosEstoque")), {
     estabelecimentoId:estabelecimentoAtual.id, produtoId:produto.id, produtoNome:nomeApresentacao(produto),
-    local:localAtual, tipo:"entrada", delta:quantidade, quantidade, origem:"estoque", registradoEm:serverTimestamp()
+    local:local, tipo:"entrada", delta:quantidade, quantidade, origem:"estoque", registradoEm:serverTimestamp()
   });
   if (dataVencimento) {
     batch.set(doc(collection(db,"lotes")), {
       estabelecimentoId:estabelecimentoAtual.id, produtoId:produto.id, produtoNome:produto.nome,
       precoCusto:produto.precoCusto ?? 0, diasAlerta:produto.diasAlerta ?? null, quantidade,
-      local:CAMPO_LOTE[localAtual], dataVencimento, promocaoAtiva:false, precoPromocional:null
+      local:CAMPO_LOTE[local], dataVencimento, promocaoAtiva:false, precoPromocional:null
     });
   }
   await batch.commit();
-  estoqueMap[produto.id] = {...atual,[localAtual]:atual[localAtual]+quantidade};
+  estoqueMap[produto.id] = {...atual,[local]:atual[local]+quantidade};
 }
 
 async function prepararImportacao() {
