@@ -539,10 +539,21 @@ document.getElementById("btn-salvar-vistoria").addEventListener("click", async (
       saldoRestante.set(chave, saldosEstoquePorProduto.get(produtoId)?.[campo] || 0);
     }
 
-    const batch = writeBatch(db);
+    // As regras consultam estabelecimento + produto de cada escrita, e o
+    // Firestore aceita no máximo 20 documentos consultados por lote. Por isso
+    // o lote é fechado a cada MAX_PRODUTOS_POR_LOTE produtos diferentes.
+    const MAX_PRODUTOS_POR_LOTE = 15;
+    let batch = writeBatch(db);
+    let produtosNoLote = new Set();
     const itensHistorico = [];
 
-    prontos.forEach(([loteId, c, quantidadeNova]) => {
+    for (const [loteId, c, quantidadeNova] of prontos) {
+      if (!produtosNoLote.has(c.produtoId) && produtosNoLote.size >= MAX_PRODUTOS_POR_LOTE) {
+        await batch.commit();
+        batch = writeBatch(db);
+        produtosNoLote = new Set();
+      }
+      produtosNoLote.add(c.produtoId);
       const loteRef = doc(db, "lotes", loteId);
       // A quantidade da ação é a que estava no campo NO MOMENTO do clique no
       // botão — não a quantidade original do banco — pra não perder o caso de
@@ -618,7 +629,7 @@ document.getElementById("btn-salvar-vistoria").addEventListener("click", async (
         quantidadeNova,
         acao: c.acaoZero || "ajuste",
       });
-    });
+    }
 
     const refVistoria = doc(collection(db, "vistorias"));
     batch.set(refVistoria, {

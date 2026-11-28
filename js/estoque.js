@@ -857,9 +857,9 @@ async function finalizarSessao() {
     });
     const impossiveis = plano.filter(c => c.quantidadeFinal < 0);
     if (impossiveis.length) throw new Error("Há perdas posteriores maiores que a quantidade contada para: " + impossiveis.map(c=>c.produtoNome + " (" + ROTULO_LOCAL[c.local].toLowerCase() + ")").join(", ") + ". Reconfira esses itens.");
-    for (let i=0; i<plano.length; i+=150) {
+    for (let i=0; i<plano.length; i+=15) {
       const batch = writeBatch(db);
-      plano.slice(i,i+150).forEach(c => {
+      plano.slice(i,i+15).forEach(c => {
         const atual = estoqueMap[c.produtoId] || {geladeira:0,seco:0};
         const ultimaAtual = dataMillis(atual.ultimaContagemEm);
         const ultimaContagem = ultimaAtual > dataMillis(c.contadoEm) ? atual.ultimaContagemEm : c.contadoEm;
@@ -1041,9 +1041,9 @@ document.getElementById("btn-confirmar-importacao").addEventListener("click",asy
   if(!planoImportacao?.length)return;
   const botao=e.currentTarget;botao.disabled=true;
   try{
-    for(let i=0;i<planoImportacao.length;i+=150){
+    for(let i=0;i<planoImportacao.length;i+=15){
       const batch=writeBatch(db);
-      planoImportacao.slice(i,i+150).forEach(item=>{
+      planoImportacao.slice(i,i+15).forEach(item=>{
         batch.set(doc(db,"estoque",item.produtoId),{estabelecimentoId:estabelecimentoAtual.id,produtoId:item.produtoId,produtoNome:item.nome,geladeira:item.geladeira,seco:item.seco,atualizadoEm:serverTimestamp()},{merge:true});
         batch.set(doc(collection(db,"movimentosEstoque")),{estabelecimentoId:estabelecimentoAtual.id,produtoId:item.produtoId,produtoNome:item.nome,local:"ambos",tipo:"importacao",geladeira:item.geladeira,seco:item.seco,origem:"estoque",registradoEm:serverTimestamp()});
         item.loteIds.forEach(id=>batch.update(doc(db,"lotes",id),{importadoParaEstoque:true}));
