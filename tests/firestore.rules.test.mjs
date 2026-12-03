@@ -200,3 +200,53 @@ describe("controle de validade da prateleira e padaria", () => {
     }));
   });
 });
+
+
+describe("histórico de ofertas da padaria", () => {
+  function oferta(estabelecimentoId, overrides = {}) {
+    const agora = Timestamp.now();
+    return {
+      estabelecimentoId,
+      produtoNome: "Cuca",
+      dataProducao: "2026-12-02",
+      dataVencimento: "2026-12-03",
+      quantidade: 12,
+      criadoEm: agora,
+      atualizadoEm: agora,
+      ...overrides
+    };
+  }
+
+  it("permite registrar oferta válida para o próprio estabelecimento", async () => {
+    const db = usuarioA();
+    await assertSucceeds(setDoc(doc(db, "ofertasPadaria", "oferta-a"), oferta(estabelecimentoA.id)));
+  });
+
+  it("impede registrar oferta em outro estabelecimento", async () => {
+    const db = usuarioA();
+    await assertFails(setDoc(doc(db, "ofertasPadaria", "oferta-invasora"), oferta(estabelecimentoB.id)));
+  });
+
+  it("impede quantidade inválida e produção posterior ao vencimento", async () => {
+    const db = usuarioA();
+    await assertFails(setDoc(doc(db, "ofertasPadaria", "oferta-quantidade"), oferta(estabelecimentoA.id, { quantidade: 0 })));
+    await assertFails(setDoc(doc(db, "ofertasPadaria", "oferta-datas"), oferta(estabelecimentoA.id, {
+      dataProducao: "2026-12-04",
+      dataVencimento: "2026-12-03"
+    })));
+  });
+
+  it("mantém o histórico sem permitir apagar registros", async () => {
+    const db = usuarioA();
+    const ref = doc(db, "ofertasPadaria", "oferta-imutavel");
+    await assertSucceeds(setDoc(ref, oferta(estabelecimentoA.id)));
+    await assertFails(deleteDoc(ref));
+  });
+
+  it("isola a leitura de ofertas por estabelecimento", async () => {
+    const dbA = usuarioA();
+    const dbB = usuarioB();
+    await assertSucceeds(setDoc(doc(dbA, "ofertasPadaria", "oferta-privada"), oferta(estabelecimentoA.id)));
+    await assertFails(getDoc(doc(dbB, "ofertasPadaria", "oferta-privada")));
+  });
+});
