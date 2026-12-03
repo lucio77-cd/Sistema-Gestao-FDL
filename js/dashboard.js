@@ -20,7 +20,7 @@ protegerPagina(async ({ estabelecimento }) => {
   bebidasSnap.docs.filter(d => loteAtivo(d.data())).forEach(d => {
     const x=d.data(); if(!x.dataVencimento) return;
     const s=calcularStatus(x.dataVencimento,Number(x.diasAlerta ?? padrao),false);
-    itens.push({id:d.id,nome:x.produtoNome||"Bebida",tipo:"Bebida",quantidade:x.quantidade,data:x.dataVencimento,local:x.local,status:s.status,dias:s.diasRestantes,url:"vistoria.html"});
+    itens.push({id:d.id,nome:x.produtoNome||"Bebida",tipo:"Bebida",quantidade:x.quantidade,data:x.dataVencimento,local:x.local,status:s.status,dias:s.diasRestantes,url:"bebidas.html"});
   });
   prateleiraSnap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.ativo!==false).forEach(x=>{
     if(!x.dataVencimento) return;
