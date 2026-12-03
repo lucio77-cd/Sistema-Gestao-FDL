@@ -8,24 +8,15 @@ Sistema web de apoio à gestão operacional de estoque e produção, com foco no
 
 O projeto é uma aplicação web estática construída com HTML, CSS e JavaScript nativo (ES modules). Firebase Authentication controla o acesso e Cloud Firestore armazena os dados operacionais. A hospedagem é integrada ao repositório GitHub por meio da Vercel; o estado dessa integração deve ser conferido no painel da equipe.
 
-## Áreas funcionais
+## Escopo atual
 
-| Área | Página |
-|---|---|
-| Início e indicadores | `index.html` |
-| Estoque | `estoque.html` |
-| Vistoria | `vistoria.html` |
-| Produtos | `produtos.html` |
-| Movimentações | `movimentacoes.html` |
-| Perdas | `perdas.html` |
-| Caixa e leitura de código de barras | `caixa.html` |
-| Promoções | `promocoes.html` |
-| Validade de industrializados | `validade-doces.html` |
-| Cozinha | `cozinha.html` |
-| Gráficos | `graficos.html` |
-| Configurações e aparência | `configuracoes.html` |
-| Visão da gerente | `gerente.html` |
-| Autenticação | `login.html` |
+O sistema foi simplificado para uma única finalidade: **acompanhar vencimentos** em três grupos:
+
+1. **Bebidas:** lotes com quantidade, local e data de vencimento.
+2. **Produtos de prateleira:** industrializados e demais itens acompanhados por lote.
+3. **Padaria em oferta:** itens com data de produção e data de vencimento.
+
+O cadastro de produtos serve para identificar e categorizar os itens. Previsão, movimentações, estoque, perdas, cozinha e Caixa deixaram de fazer parte da navegação operacional. As páginas e coleções antigas não são apagadas nesta etapa: permanecem preservadas para evitar perda de dados e permitir revisão posterior.
 
 ## Estrutura do repositório
 
@@ -37,11 +28,12 @@ O projeto é uma aplicação web estática construída com HTML, CSS e JavaScrip
 - `scripts/`: verificações locais executadas pelo pipeline.
 - `docs/`: documentação de arquitetura, riscos e evolução.
 
-## Modelo operacional
+## Modelo de dados de validade
 
-O controle físico por vistoria é uma parte central do funcionamento do sistema. A evolução deve preservar a reconciliação entre quantidades por local, lotes e saldo consolidado. O Caixa possui um fluxo experimental de leitura de código de barras com baixa de estoque; isso não deve ser confundido com fechamento financeiro, recebimento ou conciliação de pagamentos.
-
-Industrializados com validade própria possuem uma área de controle específica. Relatórios e indicadores precisam distinguir esse controle dos saldos gerais para evitar dupla contagem.
+- Bebidas usam a coleção existente `lotes`.
+- Produtos de prateleira e itens da padaria usam `docesValidade`; o campo `tipoControle` diferencia `prateleira` e `padaria`.
+- Itens da padaria registram `dataProducao` além de `dataVencimento`.
+- Os dados históricos permanecem no Firestore; não há migração destrutiva nesta simplificação.
 
 ## Desenvolvimento e qualidade
 
