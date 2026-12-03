@@ -421,7 +421,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'produtoId', 'nome', 'marca', 'categoria', 'variante',
           'embalagem', 'volume', 'quantidade', 'dataVencimento',
-          'lote', 'observacao', 'ativo', 'atualizadoEm'
+          'lote', 'observacao', 'tipoControle', 'dataProducao', 'ativo', 'atualizadoEm'
         ])
         && doceValidadeValido(request.resource.data);
 
