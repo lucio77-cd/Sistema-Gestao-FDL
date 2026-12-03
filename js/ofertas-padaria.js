@@ -20,8 +20,22 @@ let grafico = null;
 protegerPagina(async ({ estabelecimento: atual }) => {
   estabelecimento = atual;
   $("nome-estabelecimento").textContent = atual.nome;
+  definirDataOfertaHoje();
   await carregarRegistros();
 });
+
+function hojeLocal() {
+  const agora = new Date();
+  const ano = agora.getFullYear();
+  const mes = String(agora.getMonth() + 1).padStart(2, "0");
+  const dia = String(agora.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+}
+
+function definirDataOfertaHoje() {
+  $("oferta-vencimento").value = hojeLocal();
+  $("oferta-vencimento").readOnly = false;
+}
 
 function dataPt(valor) {
   if (!valor) return "—";
@@ -84,17 +98,17 @@ function atualizarFiltro() {
 
 function renderizarLista() {
   if (!registros.length) {
-    lista.innerHTML = '<div class="estado-vazio"><p>Nenhuma oferta registrada ainda.</p><span class="legenda">Quando um produto entrar em oferta no dia do vencimento, registre-o acima.</span></div>';
+    lista.innerHTML = '<div class="estado-vazio"><p>Nenhuma oferta registrada ainda.</p><span class="legenda">Registre o produto somente no dia do vencimento, quando ele entrar em oferta.</span></div>';
     return;
   }
-  lista.innerHTML = registros.map(r => {
-    return '<article class="oferta-item" data-id="' + escapar(r.id) + '">' +
+  lista.innerHTML = registros.map(r =>
+    '<article class="oferta-item" data-id="' + escapar(r.id) + '">' +
       '<div><h3>' + escapar(r.produtoNome) + '</h3>' +
-      '<p>Produção: <strong>' + dataPt(r.dataProducao) + '</strong> · Oferta: <strong>' + dataPt(r.dataVencimento) + '</strong></p>' +
+      '<p>Produção: <strong>' + dataPt(r.dataProducao) + '</strong> · Oferta/vencimento: <strong>' + dataPt(r.dataVencimento) + '</strong></p>' +
       '<p><strong>' + (Number(r.quantidade) || 0) + '</strong> unidade(s) colocada(s) em oferta</p></div>' +
       '<div class="oferta-item-acoes"><button type="button" class="btn-texto" data-acao="editar">Editar</button></div>' +
-      '</article>';
-  }).join("");
+    '</article>'
+  ).join("");
 }
 
 function renderizarGrafico() {
@@ -102,9 +116,8 @@ function renderizarGrafico() {
   const dados = registros.filter(r => !filtro || r.produtoNome === filtro);
   const porDia = new Map();
   dados.forEach(r => {
-    const dia = r.dataVencimento;
-    if (!dia) return;
-    porDia.set(dia, (porDia.get(dia) || 0) + (Number(r.quantidade) || 0));
+    if (!r.dataVencimento) return;
+    porDia.set(r.dataVencimento, (porDia.get(r.dataVencimento) || 0) + (Number(r.quantidade) || 0));
   });
   const dias = [...porDia.keys()].sort();
   const canvas = $("grafico-ofertas");
@@ -134,11 +147,7 @@ function renderizarGrafico() {
     type: "bar",
     data: {
       labels: dias.map(dataPt),
-      datasets: [{
-        label: "Unidades em oferta",
-        data: dias.map(dia => porDia.get(dia)),
-        borderRadius: 5
-      }]
+      datasets: [{ label: "Unidades em oferta", data: dias.map(dia => porDia.get(dia)), borderRadius: 5 }]
     },
     options: {
       responsive: true,
@@ -159,6 +168,8 @@ function limparFormulario() {
   form.reset();
   $("oferta-quantidade").value = "1";
   editandoId = null;
+  $("oferta-vencimento").readOnly = false;
+  definirDataOfertaHoje();
   $("oferta-form-titulo").textContent = "Registrar produto em oferta";
   $("oferta-salvar").textContent = "Salvar registro";
   $("oferta-cancelar").hidden = true;
@@ -171,6 +182,7 @@ function editar(id) {
   $("oferta-produto").value = registro.produtoNome || "";
   $("oferta-producao").value = registro.dataProducao || "";
   $("oferta-vencimento").value = registro.dataVencimento || "";
+  $("oferta-vencimento").readOnly = true;
   $("oferta-quantidade").value = String(registro.quantidade || 1);
   $("oferta-form-titulo").textContent = "Corrigir registro de oferta";
   $("oferta-salvar").textContent = "Salvar correção";
@@ -185,11 +197,15 @@ form.addEventListener("submit", async evento => {
   const dataProducao = $("oferta-producao").value;
   const dataVencimento = $("oferta-vencimento").value;
   const quantidade = Number($("oferta-quantidade").value);
-  if (!produtoNome || produtoNome.length > 160 ||
-      !dataValida(dataProducao) || !dataValida(dataVencimento) ||
-      dataProducao > dataVencimento ||
+  const registroOriginal = editandoId ? registros.find(r => r.id === editandoId) : null;
+
+  const datasValidas = dataValida(dataProducao) && dataValida(dataVencimento) &&
+    dataProducao <= dataVencimento &&
+    (registroOriginal ? dataVencimento === registroOriginal.dataVencimento : dataVencimento === hojeLocal());
+
+  if (!produtoNome || produtoNome.length > 160 || !datasValidas ||
       !Number.isInteger(quantidade) || quantidade < 1 || quantidade > 1000000) {
-    mostrarToast("Confira o nome, as datas e a quantidade. A produção não pode ser posterior ao vencimento.", "erro");
+    mostrarToast("A oferta deve ser registrada no próprio dia do vencimento. Confira também a produção e a quantidade.", "erro");
     return;
   }
 
