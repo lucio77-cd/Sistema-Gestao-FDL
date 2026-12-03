@@ -12,9 +12,9 @@ O projeto é uma aplicação web estática construída com HTML, CSS e JavaScrip
 
 O sistema foi simplificado para uma única finalidade: **acompanhar vencimentos** em três grupos:
 
-1. **Bebidas:** lotes com quantidade, local e data de vencimento.
-2. **Produtos de prateleira:** industrializados e demais itens acompanhados por lote.
-3. **Padaria em oferta:** itens com data de produção e data de vencimento.
+1. **Bebidas:** `bebidas.html` — lotes com quantidade, local e data de vencimento.
+2. **Produtos de prateleira:** `validade-doces.html` — industrializados e demais itens acompanhados por lote.
+3. **Padaria em oferta:** `validade-doces.html` — itens com data de produção e data de vencimento.
 
 O cadastro de produtos serve para identificar e categorizar os itens. Previsão, movimentações, estoque, perdas, cozinha e Caixa deixaram de fazer parte da navegação operacional. As páginas e coleções antigas não são apagadas nesta etapa: permanecem preservadas para evitar perda de dados e permitir revisão posterior.
 
