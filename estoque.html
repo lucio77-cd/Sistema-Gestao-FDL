@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, nofollow" />
-<title>Estoque — Controle de Bebidas</title>
+<title>Estoque — Gestão FDL</title>
 <link rel="stylesheet" href="css/styles.css" />
 <link rel="stylesheet" href="css/filtros-lista.css" />
 <meta name="theme-color" content="#171B20" />
@@ -12,7 +12,7 @@
 <script>(function(){try{var p=localStorage.getItem("fdl-theme-preference")||"dark";var d=p==="dark"||(p==="system"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";var s=document.getElementById("theme-dark-stylesheet");if(s)s.media=d?"all":"not all";}catch(_){document.documentElement.dataset.theme="dark";}})();</script>
 </head>
 <body data-pagina-atual="estoque">
-<header class="topo"><div class="topo-marca">Controle de Bebidas</div><div class="topo-sub" id="nome-estabelecimento">Carregando…</div></header>
+<header class="topo"><div class="topo-marca">Gestão FDL</div><div class="topo-sub" id="nome-estabelecimento">Carregando…</div></header>
 <nav class="tabbar" aria-label="Navegação principal">
     <a href="index.html" class="tabbar-item" data-pagina="dashboard">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V10M12 19V5M20 19v-7"/></svg>
@@ -39,6 +39,33 @@
     <a href="graficos.html" data-pagina="graficos">Gráficos</a><a href="estoque.html" data-pagina="estoque">Estoque</a><a href="caixa.html" data-pagina="caixa">Caixa</a><a href="configuracoes.html" data-pagina="configuracoes">Configurações</a><a href="#" id="link-sair">Sair</a></div>
 <main>
 <h1>Estoque</h1>
+<section class="painel" id="painel-sessao"><div id="estado-sessao"><p class="mensagem-vazio">Carregando vistoria…</p></div></section>
+<section id="secao-contagem" hidden>
+<div class="barra-busca"><input type="search" id="campo-busca" placeholder="Buscar nome, marca, embalagem ou volume" autocomplete="off" /></div>
+<div id="lista-estoque"><p class="mensagem-vazio">Carregando produtos…</p></div>
+<section class="painel stock-cadastro">
+<h2>Cadastrar produto durante a vistoria</h2>
+<p class="legenda">Use quando encontrar um produto que ainda não existe no catálogo. Confira se ele já não está cadastrado com outro nome.</p>
+<form id="form-novo-produto-estoque">
+<label for="np-nome">Nome do produto *</label><input type="text" id="np-nome" required placeholder="Ex.: Refrigerante de cola" />
+<div class="stock-form-grid">
+<div><label for="np-marca">Marca</label><input id="np-marca" type="text" placeholder="Ex.: Coca-Cola" /></div>
+<div><label for="np-categoria">Categoria</label><select id="np-categoria"><option value="">Selecione…</option></select></div>
+<div><label for="np-local-estoque">Local principal / baixa padrão no Caixa *</label><select id="np-local-estoque" required><option value="geladeira">Geladeira</option><option value="seco">Parte seca</option></select><label class="produtos-filtro-incompletos"><input type="checkbox" id="np-outro-local" /> Também manter saldo no outro local</label></div>
+<div><label for="np-variante">Sabor/variante</label><input id="np-variante" type="text" placeholder="Ex.: Original, Zero, Laranja" /></div>
+<div><label for="np-embalagem">Embalagem</label><select id="np-embalagem"><option value="">Selecione…</option></select></div>
+<div><label for="np-volume">Volume/medida</label><input id="np-volume" list="opcoes-volume" placeholder="Ex.: 350 ml, 2 L, 12 un." />
+<datalist id="opcoes-volume"></datalist></div>
+<div><label for="np-codigo">Código de barras</label><input id="np-codigo" type="text" inputmode="numeric" /></div>
+<div><label for="np-estoque-minimo">Estoque mínimo (opcional)</label><input id="np-estoque-minimo" type="number" min="0" step="1" inputmode="numeric" placeholder="Ex.: 12" /><small class="legenda">Alerta quando o saldo total chegar a este número ou ficar abaixo dele.</small></div>
+</div>
+<button class="btn" type="submit">Cadastrar produto</button>
+</form>
+</section>
+<button type="button" class="btn stock-review-button" id="btn-revisar">Revisar e salvar esta etapa</button>
+
+<section class="painel stock-review" id="painel-revisao" hidden><h2>Revisão da vistoria</h2><p class="legenda" id="texto-revisao"></p><div id="resumo-revisao"></div><div class="stock-review-actions"><button type="button" class="btn btn-secundario" id="btn-voltar-contagem">Voltar à contagem</button><button type="button" class="btn" id="btn-finalizar">Aplicar esta etapa ao estoque</button></div></section>
+<section class="painel" id="painel-importacao" hidden><h2>Importar contagem antiga</h2><p class="legenda" id="texto-importacao"></p><div id="conferencia-importacao"></div><button type="button" class="btn" id="btn-confirmar-importacao">Confirmar importação</button></section>
 <section class="painel stock-saldos-painel" id="painel-saldos-registrados" aria-live="polite">
   <details class="stock-collapsible" open>
     <summary>
@@ -113,33 +140,10 @@
   <p class="legenda">Consulte entradas, vendas, perdas, contagens físicas e transferências em uma tela própria, com filtros e histórico completo.</p>
   <a class="btn" href="movimentacoes.html">Abrir histórico de movimentações</a>
 </section>
-<section class="painel" id="painel-sessao"><div id="estado-sessao"><p class="mensagem-vazio">Carregando vistoria…</p></div></section>
-<section id="secao-contagem" hidden>
-<div class="barra-busca"><input type="search" id="campo-busca" placeholder="Buscar nome, marca, embalagem ou volume" autocomplete="off" /></div>
-<div id="lista-estoque"><p class="mensagem-vazio">Carregando produtos…</p></div>
-<section class="painel stock-cadastro">
-<h2>Cadastrar produto durante a vistoria</h2>
-<p class="legenda">Use quando encontrar um produto que ainda não existe no catálogo. Confira se ele já não está cadastrado com outro nome.</p>
-<form id="form-novo-produto-estoque">
-<label for="np-nome">Nome do produto *</label><input type="text" id="np-nome" required placeholder="Ex.: Refrigerante de cola" />
-<div class="stock-form-grid">
-<div><label for="np-marca">Marca</label><input id="np-marca" type="text" placeholder="Ex.: Coca-Cola" /></div>
-<div><label for="np-categoria">Categoria</label><select id="np-categoria"><option value="">Selecione…</option></select></div>
-<div><label for="np-local-estoque">Local principal / baixa padrão no Caixa *</label><select id="np-local-estoque" required><option value="geladeira">Geladeira</option><option value="seco">Parte seca</option></select><label class="produtos-filtro-incompletos"><input type="checkbox" id="np-outro-local" /> Também manter saldo no outro local</label></div>
-<div><label for="np-variante">Sabor/variante</label><input id="np-variante" type="text" placeholder="Ex.: Original, Zero, Laranja" /></div>
-<div><label for="np-embalagem">Embalagem</label><select id="np-embalagem"><option value="">Selecione…</option></select></div>
-<div><label for="np-volume">Volume/medida</label><input id="np-volume" list="opcoes-volume" placeholder="Ex.: 350 ml, 2 L, 12 un." />
-<datalist id="opcoes-volume"></datalist></div>
-<div><label for="np-codigo">Código de barras</label><input id="np-codigo" type="text" inputmode="numeric" /></div>
-<div><label for="np-estoque-minimo">Estoque mínimo (opcional)</label><input id="np-estoque-minimo" type="number" min="0" step="1" inputmode="numeric" placeholder="Ex.: 12" /><small class="legenda">Alerta quando o saldo total chegar a este número ou ficar abaixo dele.</small></div>
-</div>
-<button class="btn" type="submit">Cadastrar produto</button>
-</form>
+
 </section>
-<button type="button" class="btn stock-review-button" id="btn-revisar">Revisar e salvar esta etapa</button>
-</section>
-<section class="painel stock-review" id="painel-revisao" hidden><h2>Revisão da vistoria</h2><p class="legenda" id="texto-revisao"></p><div id="resumo-revisao"></div><div class="stock-review-actions"><button type="button" class="btn btn-secundario" id="btn-voltar-contagem">Voltar à contagem</button><button type="button" class="btn" id="btn-finalizar">Aplicar esta etapa ao estoque</button></div></section>
-<section class="painel" id="painel-importacao" hidden><h2>Importar contagem antiga</h2><p class="legenda" id="texto-importacao"></p><div id="conferencia-importacao"></div><button type="button" class="btn" id="btn-confirmar-importacao">Confirmar importação</button></section>
+
+
 </main>
 <script type="module" src="js/estoque-saldos.js"></script>
 <script type="module" src="js/estoque.js"></script>
