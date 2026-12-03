@@ -1,135 +1,46 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<meta name="robots" content="noindex, nofollow" />
-<title>Dashboard — Controle de Bebidas</title>
-<link rel="stylesheet" href="css/styles.css" />
-<meta name="theme-color" content="#171B20" />
-<link rel="stylesheet" href="css/theme-dark.css" id="theme-dark-stylesheet" media="not all" />
-<script>(function(){try{var p=localStorage.getItem("fdl-theme-preference")||"dark";var d=p==="dark"||(p==="system"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";var s=document.getElementById("theme-dark-stylesheet");if(s)s.media=d?"all":"not all";}catch(_){document.documentElement.dataset.theme="dark";}})();</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Validades — Gestão FDL</title>
+<link rel="stylesheet" href="css/styles.css">
+<meta name="theme-color" content="#171B20">
+<link rel="stylesheet" href="css/theme-dark.css" id="theme-dark-stylesheet" media="not all">
+<script>(function(){try{var p=localStorage.getItem("fdl-theme-preference")||"dark";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.getElementById("theme-dark-stylesheet").media=d?"all":"not all";}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
 </head>
 <body data-pagina-atual="dashboard">
-  <header class="topo">
-    <div class="topo-marca">Controle de Bebidas</div>
-    <div class="topo-sub" id="nome-estabelecimento">Carregando…</div>
-  </header>
-
-  <main>
-    <h1>O que está por vencer</h1>
-    <p class="legenda" id="legenda-atualizacao">—</p>
-
-    <div class="segmentado" role="tablist" aria-label="Visão do dashboard">
-      <button type="button" id="seg-acao" class="ativo" role="tab" aria-selected="true">Ação</button>
-      <button type="button" id="seg-panorama" role="tab" aria-selected="false">Panorama</button>
+<header class="topo"><div class="topo-marca">Gestão FDL</div><div class="topo-sub" id="nome-estabelecimento">Carregando…</div></header>
+<main>
+  <h1>Controle de validades</h1>
+  <p class="legenda">Um lugar simples para acompanhar bebidas, produtos de prateleira e itens da padaria em oferta.</p>
+  <section class="doces-resumo" aria-live="polite">
+    <article><span>Registros ativos</span><strong id="resumo-total">—</strong></article>
+    <article><span>Em atenção</span><strong id="resumo-atencao">—</strong></article>
+    <article><span>Vencidos</span><strong id="resumo-vencidos">—</strong></article>
+  </section>
+  <section class="painel">
+    <h2>O que precisa de atenção</h2>
+    <div id="painel-vencimentos"><p class="mensagem-vazio">Carregando validades…</p></div>
+  </section>
+  <section class="painel">
+    <h2>Organizar validades</h2>
+    <p class="legenda">Cadastre e consulte os lotes de cada tipo de produto.</p>
+    <div class="stock-review-actions">
+      <a class="btn" href="vistoria.html">Bebidas</a>
+      <a class="btn btn-secundario" href="validade-doces.html">Prateleira e padaria</a>
+      <a class="btn btn-secundario" href="produtos.html">Cadastro de produtos</a>
     </div>
-
-    <section id="secao-acao">
-      <div class="filtros">
-        <select id="filtro-status" aria-label="Filtrar por status">
-          <option value="todos">Todos os status</option>
-          <option value="atencao">Atenção</option>
-          <option value="vencido">Vencido</option>
-          <option value="promocao">Em promoção</option>
-        </select>
-        <select id="filtro-local" aria-label="Filtrar por local">
-          <option value="todos">Todos os locais</option>
-          <option value="Geladeira">Geladeira</option>
-          <option value="Estoque seco">Estoque seco</option>
-        </select>
-      </div>
-      <h2 style="margin-top:0">Lotes em atenção ou vencidos</h2>
-      <div id="lista-lotes">
-        <div class="skeleton-lote"><div class="skeleton-linha skeleton-linha--titulo"></div><div class="skeleton-linha skeleton-linha--meta"></div></div>
-        <div class="skeleton-lote"><div class="skeleton-linha skeleton-linha--titulo"></div><div class="skeleton-linha skeleton-linha--meta"></div></div>
-        <div class="skeleton-lote"><div class="skeleton-linha skeleton-linha--titulo"></div><div class="skeleton-linha skeleton-linha--meta"></div></div>
-      </div>
-    </section>
-
-    <section id="secao-panorama" hidden>
-      <div id="secao-panorama-conteudo">
-        <div class="filtros">
-          <select id="filtro-periodo" aria-label="Período da análise">
-            <option value="7">Próximos 7 dias</option>
-            <option value="14" selected>Próximos 14 dias</option>
-            <option value="30">Próximos 30 dias</option>
-          </select>
-        </div>
-
-        <div class="vencimento-resumo-grid" aria-live="polite">
-          <article class="vencimento-indicador vencimento-indicador--urgente">
-            <span>Lotes vencidos</span>
-            <strong id="resumo-lotes-vencidos">—</strong>
-            <small id="resumo-valor-vencido">Calculando valor...</small>
-          </article>
-          <article class="vencimento-indicador">
-            <span>Lotes a vencer</span>
-            <strong id="resumo-lotes-futuros">—</strong>
-            <small id="resumo-unidades-futuras">— unidades no período</small>
-          </article>
-          <article class="vencimento-indicador">
-            <span>Valor em risco</span>
-            <strong id="resumo-valor-risco">—</strong>
-            <small>Estimativa; custos ausentes não entram</small>
-          </article>
-          <article class="vencimento-indicador vencimento-indicador--perda">
-            <span>Perdas registradas</span>
-            <strong id="resumo-perdas-periodo">—</strong>
-            <small id="resumo-perdas-legenda">Nos últimos dias selecionados</small>
-          </article>
-        </div>
-
-        <section class="painel">
-          <h2>Vencimentos por faixa</h2>
-          <p class="legenda">Unidades com vencimento próximo. Cada lote aparece em uma única faixa.</p>
-          <div class="vencimento-grafico-faixas"><canvas id="grafico-faixas-vencimento"></canvas></div>
-          <p class="mensagem-vazio" id="grafico-faixas-sem-dados" hidden>Nenhum vencimento futuro neste período.</p>
-        </section>
-
-        <section class="painel">
-          <h2>Lotes que vencem primeiro</h2>
-          <p class="legenda">Quantidade por lote, ordenada pela urgência. Toque numa barra para abrir o lote na Vistoria.</p>
-          <div id="area-grafico-vencimentos"><canvas id="grafico-vencimentos"></canvas></div>
-          <p class="mensagem-vazio" id="grafico-sem-dados" hidden>Nenhum dado neste período.</p>
-        </section>
-        <p class="legenda">O valor em risco é uma estimativa baseada na quantidade restante e no custo cadastrado. Perdas registradas são mostradas separadamente e usam a data do registro da saída, não a data de validade do lote.</p>
-      </div>
-    </section>
-  </main>
-
-  <nav class="tabbar" aria-label="Navegação principal">
-    <a href="index.html" class="tabbar-item" data-pagina="dashboard">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V10M12 19V5M20 19v-7"/></svg>
-      <span>Início</span>
-    </a>
-    <a href="vistoria.html" class="tabbar-item" data-pagina="vistoria">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 12l2 2 4-4"/></svg>
-      <span>Vistoria</span>
-    </a>
-    <a href="promocoes.html" class="tabbar-item" data-pagina="promocoes">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12l-8 8-9-9V4h7z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" stroke="none"/></svg>
-      <span>Promoções</span>
-    </a>
-    <a href="produtos.html" class="tabbar-item" data-pagina="produtos">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
-      <span>Produtos</span>
-    </a>
-    <button type="button" class="tabbar-item" id="btn-mais" aria-haspopup="true" aria-expanded="false">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-      <span>Mais</span>
-    </button>
-  </nav>
-  <div class="menu-mais" id="menu-mais" hidden>
-    <a href="graficos.html" data-pagina="graficos">Gráficos</a>
-    <a href="estoque.html" data-pagina="estoque">Estoque</a>
-    <a href="caixa.html" data-pagina="caixa">Caixa</a>
-    <a href="configuracoes.html" data-pagina="configuracoes">Configurações</a>
-    <a href="#" id="link-sair">Sair</a>
-  </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-  <script type="module" src="js/dashboard.js"></script>
-  <script type="module" src="js/theme.js"></script>
-</body>
-</html>
+  </section>
+</main>
+<nav class="tabbar" aria-label="Navegação principal">
+  <a href="index.html" class="tabbar-item" data-pagina="dashboard"><span aria-hidden="true">⌂</span><span>Início</span></a>
+  <a href="validade-doces.html" class="tabbar-item" data-pagina="validade-doces"><span aria-hidden="true">◷</span><span>Validades</span></a>
+  <a href="produtos.html" class="tabbar-item" data-pagina="produtos"><span aria-hidden="true">▦</span><span>Produtos</span></a>
+  <button type="button" class="tabbar-item" id="btn-mais" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">•••</span><span>Mais</span></button>
+</nav>
+<div class="menu-mais" id="menu-mais" hidden><a href="configuracoes.html" data-pagina="configuracoes">Configurações</a><a href="#" id="link-sair">Sair</a></div>
+<script type="module" src="js/dashboard.js"></script>
+<script type="module" src="js/theme.js"></script>
+</body></html>
