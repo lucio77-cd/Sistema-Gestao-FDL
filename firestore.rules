@@ -498,6 +498,52 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+
+    // =========================================================
+    // OFERTAS DA PADARIA (HISTÓRICO POR LOTE)
+    // Não movimenta estoque nem Caixa. A data da oferta é a data
+    // de vencimento informada no próprio registro.
+    // =========================================================
+
+    function ofertaPadariaValida(data) {
+      return data.keys().hasOnly([
+          'estabelecimentoId', 'produtoNome', 'dataProducao',
+          'dataVencimento', 'quantidade', 'criadoEm', 'atualizadoEm'
+        ])
+        && data.produtoNome is string
+        && data.produtoNome.size() > 0
+        && data.produtoNome.size() <= 160
+        && data.dataProducao is string
+        && data.dataProducao.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])
+  }
+}
+)
+        && data.dataVencimento is string
+        && data.dataVencimento.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])
+  }
+}
+)
+        && data.dataProducao <= data.dataVencimento
+        && data.quantidade is int
+        && data.quantidade >= 1
+        && data.quantidade <= 1000000
+        && data.criadoEm is timestamp
+        && data.atualizadoEm is timestamp;
+    }
+
+    match /ofertasPadaria/{id} {
+      allow read: if donoDosDados(resource.data);
+      allow create: if donoDosDados(request.resource.data)
+        && ofertaPadariaValida(request.resource.data);
+      allow update: if mesmoEstabelecimento()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'produtoNome', 'dataProducao', 'dataVencimento',
+          'quantidade', 'atualizadoEm'
+        ])
+        && ofertaPadariaValida(request.resource.data);
+      allow delete: if false;
+    }
+
     // Nenhuma outra coleção é acessível pelo cliente por padrão.
   }
 }
