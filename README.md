@@ -71,4 +71,4 @@ Essas verificações são uma primeira barreira de qualidade, não substituem te
 
 ## Evolução
 
-A sequência técnica recomendada está em [docs/DIAGNOSTICO-TECNICO.md](docs/DIAGNOSTICO-TECNICO.md). A prioridade é comprovar integridade dos saldos e lotes, segurança por estabelecimento, confiabilidade do Caixa e capacidade de validar mudanças antes da publicação.
+A sequência técnica recomendada está em [docs/DIAGNOSTICO-TECNICO.md](docs/DIAGNOSTICO-TECNICO.md). A prioridade é manter o cadastro de validades simples, preservar os dados existentes e garantir isolamento por estabelecimento nas regras Firestore.
