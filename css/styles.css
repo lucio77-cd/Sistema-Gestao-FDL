@@ -1911,3 +1911,46 @@ label.switch {
     padding: 1.65rem clamp(1.5rem, 3vw, 3.5rem) 3rem;
   }
 }
+
+
+/* Navegação padronizada: ícones vetoriais com o mesmo traço e dimensão */
+.tabbar-item,
+.menu-mais-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tabbar-item {
+  gap: .32rem;
+}
+.tabbar-item .nav-icone {
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
+  display: block;
+}
+.tabbar-item .nav-rotulo {
+  line-height: 1.15;
+}
+.menu-mais a.menu-mais-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: .7rem;
+  min-height: 42px;
+}
+.menu-mais-item .nav-icone {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+}
+.menu-mais-sair {
+  margin-top: .25rem;
+  border-top: 1px solid var(--steel-light);
+  color: var(--danger, #c65353) !important;
+}
+@media(max-width:899px) {
+  .tabbar-item { flex-direction: column; gap: .18rem; }
+  .tabbar-item .nav-icone { width: 22px; height: 22px; flex-basis: 22px; }
+  .tabbar-item .nav-rotulo { font-size: .68rem; }
+}
