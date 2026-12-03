@@ -50,21 +50,11 @@ function opcoesSelect(valorAtual, opcoes, placeholder = "Selecione uma opção")
 
 function camposFaltantes(p) {
   const campos = [
-    ["marca", "Marca"],
-    ["categoria", "Categoria"],
-    ["variante", "Sabor/variante"],
-    ["embalagem", "Embalagem"],
-    ["volume", "Volume/medida"],
-    ["codigoBarras", "Código de barras"],
-    ["precoCusto", "Preço de custo"],
-    ["precoVenda", "Preço de venda"]
+    ["categoria", "Categoria"]
   ];
   const faltantes = campos.filter(([chave]) =>
     p[chave] === undefined || p[chave] === null || String(p[chave]).trim() === ""
   ).map(([, rotulo]) => rotulo);
-  // O local principal é obrigatório porque define a origem padrão da baixa no Caixa.
-  const temLocal = ["geladeira","seco"].includes(p.localEstoque);
-  if (!temLocal) faltantes.push("Local do estoque");
   return faltantes;
 }
 
@@ -132,15 +122,15 @@ function renderizarProdutos() {
           <div><label>Nome do produto *</label><input type="text" class="pe-nome" value="${esc(valorCampo(p.nome))}" required /></div>
           <div><label>Marca</label><input type="text" class="pe-marca" value="${esc(valorCampo(p.marca))}" /></div>
           <div><label>Categoria</label><select class="pe-categoria">${opcoesSelect(p.categoria, OPCOES_CATEGORIA)}</select></div>
-          <div><label>Local principal / baixa padrão no Caixa *</label><select class="pe-local-estoque"><option value="">Escolha o local</option><option value="geladeira"${p.localEstoque === "geladeira" ? " selected" : ""}>Geladeira</option><option value="seco"${p.localEstoque === "seco" ? " selected" : ""}>Parte seca</option></select><label class="produtos-filtro-incompletos"><input type="checkbox" class="pe-outro-local"${(Array.isArray(p.locaisEstoque) && p.locaisEstoque.includes("geladeira") && p.locaisEstoque.includes("seco")) ? " checked" : ""} /> Também manter saldo no outro local</label></div>
+          <div hidden><label>Local principal / baixa padrão no Caixa *</label><select class="pe-local-estoque"><option value="">Escolha o local</option><option value="geladeira"${p.localEstoque === "geladeira" ? " selected" : ""}>Geladeira</option><option value="seco"${p.localEstoque === "seco" ? " selected" : ""}>Parte seca</option></select><label class="produtos-filtro-incompletos"><input type="checkbox" class="pe-outro-local"${(Array.isArray(p.locaisEstoque) && p.locaisEstoque.includes("geladeira") && p.locaisEstoque.includes("seco")) ? " checked" : ""} /> Também manter saldo no outro local</label></div>
           <div><label>Sabor/variante</label><input type="text" class="pe-variante" value="${esc(valorCampo(p.variante))}" placeholder="Ex.: Original, Zero, Laranja" /></div>
           <div><label>Embalagem</label><select class="pe-embalagem">${opcoesSelect(p.embalagem, OPCOES_EMBALAGEM)}</select></div>
           <div><label>Volume/medida</label><select class="pe-volume">${opcoesSelect(p.volume, OPCOES_VOLUME)}</select></div>
-          <div><label>Preço de custo (R$)</label><input type="number" step="0.01" min="0" class="pe-custo" value="${esc(valorCampo(p.precoCusto))}" /></div>
-          <div><label>Preço de venda (R$)</label><input type="number" step="0.01" min="0" class="pe-venda" value="${esc(valorCampo(p.precoVenda))}" /></div>
-          <div><label>Estoque mínimo (opcional)</label><input type="number" min="0" step="1" class="pe-minimo" value="${esc(valorCampo(p.estoqueMinimo))}" placeholder="Ex.: 12" /></div>
-          <div><label>Antecedência do alerta (dias, opcional)</label><input type="number" min="0" step="1" class="pe-dias-alerta" value="${esc(valorCampo(p.diasAlerta))}" placeholder="Usar padrão se vazio" /></div>
-          <div class="produto-codigo-campo">
+          <div hidden><label>Preço de custo (R$)</label><input type="number" step="0.01" min="0" class="pe-custo" value="${esc(valorCampo(p.precoCusto))}" /></div>
+          <div hidden><label>Preço de venda (R$)</label><input type="number" step="0.01" min="0" class="pe-venda" value="${esc(valorCampo(p.precoVenda))}" /></div>
+          <div hidden><label>Estoque mínimo (opcional)</label><input type="number" min="0" step="1" class="pe-minimo" value="${esc(valorCampo(p.estoqueMinimo))}" placeholder="Ex.: 12" /></div>
+          <div hidden><label>Antecedência do alerta (dias, opcional)</label><input type="number" min="0" step="1" class="pe-dias-alerta" value="${esc(valorCampo(p.diasAlerta))}" placeholder="Usar padrão se vazio" /></div>
+          <div class="produto-codigo-campo" hidden>
             <label>Código de barras (para o Caixa)</label>
             <input type="text" inputmode="numeric" autocomplete="off" class="pe-codigo" value="${esc(valorCampo(p.codigoBarras))}" placeholder="Escaneie ou digite o código" />
             <button type="button" class="btn-secundario btn-escanear-codigo" data-id="${esc(p.id)}">Escanear com câmera</button>
@@ -316,12 +306,7 @@ async function salvarProduto(btn) {
   }
 
   const ler = seletor => painel.querySelector(seletor).value.trim();
-  const localPrincipal = ler(".pe-local-estoque");
-  if (!["geladeira","seco"].includes(localPrincipal)) {
-    mostrarToast("Escolha o local principal para a baixa automática no Caixa.", "erro");
-    painel.querySelector(".pe-local-estoque").focus();
-    return;
-  }
+  const localPrincipal = ler(".pe-local-estoque") || "seco";
   const numeroOuNulo = valor => valor === "" ? null : Number(valor);
   const dados = {
     nome,
