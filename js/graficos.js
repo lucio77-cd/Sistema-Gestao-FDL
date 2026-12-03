@@ -248,7 +248,7 @@ function renderizarHistoricoVistorias() {
   const nome = produto
     ? [produto.nome, produto.marca, produto.variante, produto.embalagem, produto.volume].filter(Boolean).join(" · ")
     : (historico[0]?.produtoNome || "Produto");
-  resumo.textContent = nome + " · " + historico.length + " vistoria(s) finalizada(s) no histórico.";
+  resumo.textContent = nome + " · " + historico.length + " etapa(s) salva(s) · " + (diasPeriodo > 0 ? "Últimos " + diasPeriodo + " dias" : "Todo o histórico") + ".";
 
   if (!historico.length) {
     area.hidden = true;
