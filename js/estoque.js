@@ -647,8 +647,8 @@ function atualizarResumo() {
   document.getElementById("resumo-produtos").textContent = String(produtosLista.length);
   document.getElementById("resumo-contados").textContent = String(contados);
   document.getElementById("resumo-data").textContent = sessaoAtual
-    ? "Vistoria em andamento. Confira os itens pendentes antes de finalizar."
-    : "Nenhuma contagem em andamento. Inicie uma vistoria física para registrar as quantidades reais.";
+    ? "Etapa em andamento. Salve este grupo para depois iniciar outro."
+    : "Nenhuma etapa em andamento. Inicie pelo grupo que deseja contar agora.";
 }
 
 function renderizarSessao() {
@@ -687,7 +687,7 @@ function renderizarSessao() {
   const produtosLocais = produtosDaVistoria();
   const contados = new Set(contagensDaVistoria().map(c => c.produtoId)).size;
   const focoSessao = [sessaoAtual.categoriaFiltro, sessaoAtual.embalagemFiltro].filter(Boolean).join(" · ") || "Todos os produtos cadastrados";
-  painelSessao.innerHTML = '<h2>Vistoria de estoque</h2>' +
+  painelSessao.innerHTML = '<h2>Etapa de contagem</h2>' +
     '<p class="legenda">Foco: <strong>' + esc(focoSessao) + '</strong> · Iniciada em ' + formatarDataHora(sessaoAtual.createdAt) + ' · ' + contados + ' de ' + produtosLocais.length + ' apresentações com alguma contagem.</p>' +
     '<p><span class="selo ' + (sessaoAtual.status === "aguardando_revisao" ? "selo--atencao" : "selo--normal") + '">' + (sessaoAtual.status === "aguardando_revisao" ? "Aguardando revisão" : "Em andamento") + '</span></p>';
   if (sessaoAtual.status === "aguardando_revisao") {
@@ -721,7 +721,7 @@ async function iniciarSessao() {
     renderizarTudo();
   } catch (erro) {
     console.error(erro);
-    mostrarToast("Não foi possível iniciar a vistoria.", "erro");
+    mostrarToast("Não foi possível iniciar esta etapa.", "erro");
     btn.disabled = false;
   }
 }
@@ -820,7 +820,7 @@ document.getElementById("btn-revisar").addEventListener("click", async () => {
     renderizarTudo();
   } catch (erro) {
     console.error(erro);
-    mostrarToast("Não foi possível abrir a revisão.", "erro");
+    mostrarToast("Não foi possível abrir a revisão desta etapa.", "erro");
   }
 });
 
@@ -935,7 +935,7 @@ async function finalizarSessao() {
       await batchProdutos.commit();
     }
     await updateDoc(doc(db,"vistoriasEstoque",sessaoAtual.id), {status:"finalizada",finalizadaEm:serverTimestamp(),updatedAt:serverTimestamp(),quantidadeItensContados:itens.length});
-    mostrarToast("Vistoria finalizada e saldos aplicados.", "ok");
+    mostrarToast("Etapa salva e saldos atualizados. Você já pode contar outro grupo.", "ok");
     await carregarTudo();
   } catch (erro) {
     console.error(erro);
