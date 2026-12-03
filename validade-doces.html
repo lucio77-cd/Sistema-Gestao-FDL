@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
-<title>Validade dos produtos — Gestão FDL</title>
+<title>Prateleira e padaria — Gestão FDL</title>
 <link rel="stylesheet" href="css/styles.css" />
 <meta name="theme-color" content="#171B20" />
 <link rel="stylesheet" href="css/theme-dark.css" id="theme-dark-stylesheet" media="not all" />
@@ -18,9 +18,9 @@
   <main class="doces-main">
     <div class="doces-cabecalho">
       <div>
-        <p class="doces-sobretitulo">CONTROLE DE VALIDADE · PRODUTOS INDUSTRIALIZADOS</p>
-        <h1>Validade dos produtos</h1>
-        <p class="legenda">Acompanhe chocolates, wafers, biscoitos e outros produtos embalados por lote. Registre a quantidade e a data impressa na embalagem. Este controle não altera o saldo do estoque.</p>
+        <p class="doces-sobretitulo">CONTROLE SIMPLES DE VALIDADE</p>
+        <h1>Prateleira e padaria</h1>
+        <p class="legenda">Acompanhe produtos industrializados da prateleira e itens da padaria colocados em oferta. Para a padaria, registre também a data de produção. Este controle não movimenta estoque.</p>
       </div>
       <div class="doces-cabecalho-icone" aria-hidden="true">🍫</div>
     </div>
@@ -38,7 +38,7 @@
       </div>
       <form id="form-doce" class="doces-form">
         <div class="doces-campo doces-campo--nome">
-          <label for="doce-produto">Produto cadastrado</label>
+          <label for="doce-tipo">Tipo de acompanhamento</label>\n          <select id="doce-tipo" required><option value="prateleira">Produto de prateleira</option><option value="padaria">Produto da padaria em oferta</option></select>\n          <label for="doce-produto">Produto cadastrado</label>
           <select id="doce-produto" required><option value="">Carregando produtos…</option></select>
           <small class="legenda">Ex.: Trento, KitKat, Bis, wafer e chocolates. Se não estiver na lista, cadastre primeiro em Produtos.</small>
         </div>
