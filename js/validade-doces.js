@@ -105,7 +105,8 @@ function atualizarResumo() {
 function cartao(registro) {
   const status = statusDo(registro);
   const encerrado = registro.ativo === false;
-  const tipo = registro.tipoControle === "padaria" ? "Padaria em oferta" : "Prateleira";
+  const legadoPadaria = registro.tipoControle === "padaria";
+  const tipo = legadoPadaria ? "Registro antigo da padaria" : "Prateleira";
   const classe = encerrado ? "doce-card doce-card--encerrado" : "doce-card";
   const quantidade = Number(registro.quantidade) || 0;
   const produto = produtos.find(p => p.id === registro.produtoId);
@@ -125,8 +126,7 @@ function cartao(registro) {
       ${registro.observacao ? `<p class="doce-card-obs">${escapeHtml(registro.observacao)}</p>` : ""}
     </div>
     <div class="doce-card-acoes">
-      <button type="button" class="btn-texto" data-acao="editar">Editar</button>
-      <button type="button" class="btn-texto" data-acao="alternar">${acao}</button>
+      ${legadoPadaria ? '<span class="legenda">Registro preservado. Novas ofertas devem ser lançadas na aba Ofertas da Padaria.</span>' : '<button type="button" class="btn-texto" data-acao="editar">Editar</button><button type="button" class="btn-texto" data-acao="alternar">' + acao + '</button>'}
     </div>
   </article>`;
 }
@@ -163,7 +163,7 @@ function limparFormulario() {
 
 function iniciarEdicao(id) {
   const registro = registros.find(r => r.id === id);
-  if (!registro) return;
+  if (!registro || registro.tipoControle === "padaria") return;
   editandoId = id;
   renderizarOpcoesProdutos();
 
