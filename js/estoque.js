@@ -59,6 +59,13 @@ function dataMillis(v) {
 function nomeApresentacao(p) {
   return [p.marca, p.nome, p.variante, p.embalagem, p.volume].filter(Boolean).join(" · ");
 }
+function normalizarBusca(valor) {
+  return String(valor ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
+}
+function textoBuscaProduto(p) {
+  return [p.nome, p.marca, p.categoria, p.variante, p.embalagem, p.volume, p.codigoBarras]
+    .filter(Boolean).join(" ");
+}
 function produtoEstaNoLocal(produto, local) {
   const locais = Array.isArray(produto.locaisEstoque) && produto.locaisEstoque.length
     ? produto.locaisEstoque
@@ -735,11 +742,32 @@ function renderizarLista() {
     lista.innerHTML = '<p class="mensagem-vazio">Inicie ou retome uma vistoria para contar produtos.</p>';
     return;
   }
-  const busca = campoBusca.value.trim().toLocaleLowerCase("pt-BR");
-  const visiveis = produtosDaVistoria().filter(p => nomeApresentacao(p).toLocaleLowerCase("pt-BR").includes(busca) || String(p.codigoBarras || "").includes(busca));
+  const busca = normalizarBusca(campoBusca.value);
+  const todosAtivos = produtos.filter(p => p.ativo !== false);
+  const doGrupo = produtosDaVistoria();
+  const corresponde = p => !busca || normalizarBusca(textoBuscaProduto(p)).includes(busca);
+  const visiveis = doGrupo.filter(corresponde);
   lista.innerHTML = "";
   if (!visiveis.length) {
-    lista.insertAdjacentHTML("beforeend", '<p class="mensagem-vazio">Nenhum produto encontrado. Confira a busca ou use o cadastro rápido abaixo.</p>');
+    const encontradosNoCatalogo = todosAtivos.filter(corresponde);
+    const foraDoGrupo = encontradosNoCatalogo.filter(p => !doGrupo.some(item => item.id === p.id));
+    const inativos = produtos.filter(p => p.ativo === false && corresponde(p));
+    if (foraDoGrupo.length) {
+      const nomes = foraDoGrupo.slice(0, 8).map(p => nomeApresentacao(p)).join(" · ");
+      lista.insertAdjacentHTML("beforeend",
+        '<div class="mensagem-vazio"><strong>O produto está cadastrado, mas fora desta etapa.</strong>' +
+        '<p>Esta contagem foi iniciada com filtros de categoria ou embalagem. Produto(s) encontrado(s): ' + esc(nomes) + '.</p>' +
+        '<p>Para contar esse produto, finalize esta etapa e inicie outra escolhendo a categoria e a embalagem correspondentes.</p></div>');
+      return;
+    }
+    if (inativos.length) {
+      lista.insertAdjacentHTML("beforeend",
+        '<div class="mensagem-vazio"><strong>Produto encontrado, mas está inativo no cadastro.</strong>' +
+        '<p>Ative o produto na aba Produtos para incluí-lo em uma nova contagem.</p></div>');
+      return;
+    }
+    lista.insertAdjacentHTML("beforeend",
+      '<p class="mensagem-vazio">Nenhum produto corresponde à busca no cadastro deste estabelecimento. Confira o nome, marca, categoria, variante, embalagem ou código de barras; ou use o cadastro rápido abaixo.</p>');
     return;
   }
   visiveis.forEach(p => {
