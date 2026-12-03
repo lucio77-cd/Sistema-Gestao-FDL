@@ -399,7 +399,7 @@ service cloud.firestore {
         && (!('tipoControle' in data) || data.tipoControle in ['prateleira', 'padaria'])
         && (!('dataProducao' in data) || data.dataProducao == null
           || (data.dataProducao is string
-            && data.dataProducao.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])
+            && data.dataProducao.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))
         && data.ativo is bool
         && data.criadoEm is timestamp
         && data.atualizadoEm is timestamp;
