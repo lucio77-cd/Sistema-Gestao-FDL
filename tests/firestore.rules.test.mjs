@@ -157,3 +157,46 @@ describe("livro imutável de movimentos do estoque", () => {
     await assertFails(getDoc(doc(dbB, "movimentosEstoque", "movimento-privado")));
   });
 });
+
+describe("controle de validade da prateleira e padaria", () => {
+  it("permite registrar lote da padaria com data de produção e vencimento", async () => {
+    const db = usuarioA();
+    const agora = Timestamp.now();
+    await assertSucceeds(setDoc(doc(db, "docesValidade", "lote-padaria-a"), {
+      estabelecimentoId: estabelecimentoA.id,
+      produtoId: "produto-a",
+      nome: "Pão de mel",
+      marca: "",
+      categoria: "Padaria",
+      variante: "",
+      embalagem: "",
+      volume: "",
+      quantidade: 8,
+      dataProducao: "2026-12-03",
+      dataVencimento: "2026-12-08",
+      tipoControle: "padaria",
+      lote: "",
+      observacao: "",
+      ativo: true,
+      criadoEm: agora,
+      atualizadoEm: agora
+    }));
+  });
+
+  it("impede registrar validade vinculada a produto de outro estabelecimento", async () => {
+    const db = usuarioA();
+    const agora = Timestamp.now();
+    await assertFails(setDoc(doc(db, "docesValidade", "lote-padaria-invasor"), {
+      estabelecimentoId: estabelecimentoA.id,
+      produtoId: "produto-b",
+      nome: "Produto indevido",
+      quantidade: 1,
+      dataProducao: "2026-12-03",
+      dataVencimento: "2026-12-08",
+      tipoControle: "padaria",
+      ativo: true,
+      criadoEm: agora,
+      atualizadoEm: agora
+    }));
+  });
+});
