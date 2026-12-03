@@ -10,6 +10,30 @@
 <meta name="theme-color" content="#171B20" />
 <link rel="stylesheet" href="css/theme-dark.css" id="theme-dark-stylesheet" media="not all" />
 <script>(function(){try{var p=localStorage.getItem("fdl-theme-preference")||"dark";var d=p==="dark"||(p==="system"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";var s=document.getElementById("theme-dark-stylesheet");if(s)s.media=d?"all":"not all";}catch(_){document.documentElement.dataset.theme="dark";}})();</script>
+<style>
+.estoque-simples{max-width:1180px;margin:0 auto}
+.estoque-simples .pagina-cabecalho{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.estoque-simples .sobretitulo{font-size:.72rem;letter-spacing:.14em;font-weight:800;color:var(--cor-destaque,#34785f)}
+.estoque-simples h1{margin:4px 0}
+.estoque-totais{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.estoque-total-card{border:1px solid var(--borda,#d9dfdc);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:4px}
+.estoque-total-card span{font-weight:700;color:var(--texto-secundario,#65716d)}
+.estoque-total-card strong{font-size:1.8rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.estoque-total-card small{color:var(--texto-secundario,#65716d)}
+.estoque-total-geral{background:var(--superficie-secundaria,#eef2f0)}
+.estoque-total-geral strong{color:var(--cor-destaque,#34785f)}
+.estoque-lista-cabecalho{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.estoque-produto-linha{border:1px solid var(--borda,#d9dfdc);border-radius:12px;padding:14px;margin:12px 0;display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(130px,1fr) minmax(130px,1fr) auto;gap:12px;align-items:end}
+.estoque-produto-nome{align-self:center;min-width:0}
+.estoque-produto-nome strong{display:block;overflow-wrap:anywhere}
+.estoque-produto-nome small{display:block;color:var(--texto-secundario,#65716d);margin-top:4px}
+.estoque-campo label{display:block;font-size:.82rem;font-weight:700;margin-bottom:6px}
+.estoque-campo input{width:100%;min-height:42px}
+.estoque-produto-linha .btn{white-space:nowrap;min-height:42px}
+.estoque-produto-linha.salvando{opacity:.65}
+.estoque-status-salvo{font-size:.75rem;color:var(--cor-destaque,#34785f);margin-top:4px}
+@media(max-width:760px){.estoque-totais{grid-template-columns:1fr 1fr}.estoque-total-geral{grid-column:1/-1}.estoque-produto-linha{grid-template-columns:1fr 1fr}.estoque-produto-nome{grid-column:1/-1}.estoque-produto-linha .btn{grid-column:1/-1;width:100%}}
+</style>
 </head>
 <body data-pagina-atual="estoque">
 <header class="topo"><div class="topo-marca">Gestão FDL</div><div class="topo-sub" id="nome-estabelecimento">Carregando…</div></header>
@@ -37,115 +61,34 @@
   </nav>
 <div class="menu-mais" id="menu-mais" hidden>
     <a href="graficos.html" data-pagina="graficos">Gráficos</a><a href="estoque.html" data-pagina="estoque">Estoque</a><a href="caixa.html" data-pagina="caixa">Caixa</a><a href="configuracoes.html" data-pagina="configuracoes">Configurações</a><a href="#" id="link-sair">Sair</a></div>
-<main>
-<h1>Estoque</h1>
-<section class="painel" id="painel-sessao"><div id="estado-sessao"><p class="mensagem-vazio">Carregando vistoria…</p></div></section>
-<section id="secao-contagem" hidden>
-<div class="barra-busca"><input type="search" id="campo-busca" placeholder="Buscar nome, marca, embalagem ou volume" autocomplete="off" /></div>
-<div id="lista-estoque"><p class="mensagem-vazio">Carregando produtos…</p></div>
-<section class="painel stock-cadastro">
-<h2>Cadastrar produto durante a vistoria</h2>
-<p class="legenda">Use quando encontrar um produto que ainda não existe no catálogo. Confira se ele já não está cadastrado com outro nome.</p>
-<form id="form-novo-produto-estoque">
-<label for="np-nome">Nome do produto *</label><input type="text" id="np-nome" required placeholder="Ex.: Refrigerante de cola" />
-<div class="stock-form-grid">
-<div><label for="np-marca">Marca</label><input id="np-marca" type="text" placeholder="Ex.: Coca-Cola" /></div>
-<div><label for="np-categoria">Categoria</label><select id="np-categoria"><option value="">Selecione…</option></select></div>
-<div><label for="np-local-estoque">Local principal / baixa padrão no Caixa *</label><select id="np-local-estoque" required><option value="geladeira">Geladeira</option><option value="seco">Parte seca</option></select><label class="produtos-filtro-incompletos"><input type="checkbox" id="np-outro-local" /> Também manter saldo no outro local</label></div>
-<div><label for="np-variante">Sabor/variante</label><input id="np-variante" type="text" placeholder="Ex.: Original, Zero, Laranja" /></div>
-<div><label for="np-embalagem">Embalagem</label><select id="np-embalagem"><option value="">Selecione…</option></select></div>
-<div><label for="np-volume">Volume/medida</label><input id="np-volume" list="opcoes-volume" placeholder="Ex.: 350 ml, 2 L, 12 un." />
-<datalist id="opcoes-volume"></datalist></div>
-<div><label for="np-codigo">Código de barras</label><input id="np-codigo" type="text" inputmode="numeric" /></div>
-<div><label for="np-estoque-minimo">Estoque mínimo (opcional)</label><input id="np-estoque-minimo" type="number" min="0" step="1" inputmode="numeric" placeholder="Ex.: 12" /><small class="legenda">Alerta quando o saldo total chegar a este número ou ficar abaixo dele.</small></div>
-</div>
-<button class="btn" type="submit">Cadastrar produto</button>
-</form>
-</section>
-<button type="button" class="btn stock-review-button" id="btn-revisar">Revisar e salvar esta etapa</button>
+<main class="estoque-simples">
+  <div class="pagina-cabecalho">
+    <div><span class="sobretitulo">CONTROLE DE ESTOQUE</span><h1>Estoque</h1></div>
+    <p class="legenda">Confira os produtos e salve cada um individualmente.</p>
+  </div>
 
-<section class="painel stock-review" id="painel-revisao" hidden><h2>Revisão da vistoria</h2><p class="legenda" id="texto-revisao"></p><div id="resumo-revisao"></div><div class="stock-review-actions"><button type="button" class="btn btn-secundario" id="btn-voltar-contagem">Voltar à contagem</button><button type="button" class="btn" id="btn-finalizar">Aplicar esta etapa ao estoque</button></div></section>
-<section class="painel" id="painel-importacao" hidden><h2>Importar contagem antiga</h2><p class="legenda" id="texto-importacao"></p><div id="conferencia-importacao"></div><button type="button" class="btn" id="btn-confirmar-importacao">Confirmar importação</button></section>
-<section class="painel stock-saldos-painel" id="painel-saldos-registrados" aria-live="polite">
-  <details class="stock-collapsible" open>
-    <summary>
-      <span class="stock-collapsible-titulo">Saldos registrados</span>
-      <span class="stock-collapsible-ajuda">Toque para recolher ou visualizar os saldos</span>
-      <span class="stock-collapsible-icone" aria-hidden="true"></span>
-    </summary>
-    <div class="stock-collapsible-conteudo">
-      <p class="legenda">Consulta dos saldos já salvos. Esta visualização não inicia contagem nem altera quantidades.</p>
-      <div class="stock-resumo-grid"><div><span>Unidades no estoque</span><strong id="total-unidades-estoque">—</strong></div><div><span>Produtos com saldo</span><strong id="total-produtos-com-saldo">—</strong></div></div>
-      <div id="lista-saldos-registrados"><p class="mensagem-vazio">Carregando saldos registrados…</p></div>
+  <section class="painel estoque-totais" aria-live="polite">
+    <div class="estoque-total-card"><span>Geladeira</span><strong id="total-geladeira">0</strong><small>unidades</small></div>
+    <div class="estoque-total-card"><span>Parte seca</span><strong id="total-seco">0</strong><small>unidades</small></div>
+    <div class="estoque-total-card estoque-total-geral"><span>Total geral</span><strong id="total-geral">0</strong><small>unidades</small></div>
+  </section>
+
+  <section class="painel">
+    <div class="estoque-lista-cabecalho">
+      <div><h2>Produtos cadastrados</h2><p class="legenda">Todos os produtos ativos aparecem aqui. Informe os dois locais e salve produto por produto.</p></div>
+      <span class="selo selo--normal" id="contador-produtos">0 produtos</span>
     </div>
-  </details>
-</section>
-    <p class="legenda">Faça o inventário por etapas: conte Refrigerantes, salve essa etapa e depois volte para contar Cervejas, Águas ou qualquer outro grupo. Cada etapa atualiza somente os produtos daquele grupo.</p>
-<section class="painel stock-resumo">
-<h2>Progresso da etapa atual</h2>
-<p class="legenda">Você não precisa contar tudo de uma vez. O que já foi salvo em outras etapas continua no estoque; grupos ainda não contados mantêm o saldo anterior.</p>
-<div class="stock-resumo-grid">
-<div><span>Produtos cadastrados</span><strong id="resumo-produtos">—</strong></div>
-<div><span>Produtos contados nesta sessão</span><strong id="resumo-contados">—</strong></div>
-</div>
-<p class="legenda" id="resumo-data">A contagem ainda não foi carregada.</p>
-</section>
-<section class="painel" id="painel-etapas-salvas"><h2>Etapas já salvas</h2><p class="legenda">Acompanhe quais grupos já foram conferidos e quando ocorreu a última contagem.</p><div id="lista-etapas-estoque"><p class="mensagem-vazio">Carregando etapas…</p></div></section>
-<section class="painel" id="painel-lista-whatsapp">
-<h2>Lista de estoque para WhatsApp</h2>
-<p class="legenda">Escolha o que entra na lista (opcional) e depois o local. A lista usa os saldos registrados no sistema.</p>
-<div class="filtro-lista">
-<div class="filtro-lista-grupo">
-<div class="filtro-lista-titulo">Tipo <small>(toque em um ou mais)</small></div>
-<div class="filtro-chips" id="chips-lista-categoria" role="group" aria-label="Filtrar a lista por tipo"></div>
-</div>
-<div class="filtro-lista-grupo">
-<div class="filtro-lista-titulo">Embalagem <small>(toque em uma ou mais)</small></div>
-<div class="filtro-chips" id="chips-lista-embalagem" role="group" aria-label="Filtrar a lista por embalagem"></div>
-</div>
-<p class="legenda filtro-lista-resumo" id="resumo-filtros-lista">Mostrando: todos os tipos · todas as embalagens</p>
-<button type="button" class="btn-texto" id="btn-limpar-filtros-lista" hidden>Limpar filtros</button>
-</div>
-<div class="stock-review-actions">
-<button type="button" class="btn" id="btn-lista-geladeira">Lista da geladeira</button>
-<button type="button" class="btn btn-secundario" id="btn-lista-seco">Lista da parte seca</button>
-</div>
-<label for="texto-lista-whatsapp">Prévia da mensagem</label>
-<textarea id="texto-lista-whatsapp" rows="8" readonly placeholder="Escolha os filtros (opcional) e toque em Lista da geladeira ou Lista da parte seca."></textarea>
-<button type="button" class="btn" id="btn-copiar-lista" disabled>Copiar lista para WhatsApp</button>
-</section>
-<section class="painel" id="painel-estoque-baixo">
-<h2>Alerta de estoque baixo</h2>
-<p class="legenda">Produtos cujo saldo consolidado nos locais habilitados está igual ou abaixo do estoque mínimo cadastrado.</p>
-<div class="stock-resumo-grid">
-<div><span>Produtos para conferir</span><strong id="estoque-baixo-total">—</strong></div>
-</div>
-<div id="lista-estoque-baixo"><p class="mensagem-vazio">Carregando alertas…</p></div>
-</section>
-<section class="painel" id="painel-transferencia">
-  <h2>Transferir entre locais</h2>
-  <p class="legenda">Mova unidades da geladeira para a parte seca ou no sentido inverso. A transferência atualiza os dois saldos e registra o histórico sem alterar o total geral.</p>
-  <form id="form-transferencia">
-    <div class="stock-form-grid">
-      <div><label for="transferencia-produto">Produto</label><select id="transferencia-produto" required><option value="">Selecione…</option></select></div>
-      <div><label for="transferencia-origem">Origem</label><select id="transferencia-origem"><option value="geladeira">Geladeira</option><option value="seco">Parte seca</option></select></div>
-      <div><label for="transferencia-destino">Destino</label><select id="transferencia-destino"><option value="seco">Parte seca</option><option value="geladeira">Geladeira</option></select></div>
-      <div><label for="transferencia-quantidade">Quantidade</label><input id="transferencia-quantidade" type="number" min="1" step="1" required placeholder="Ex.: 12" /></div>
-    </div>
-    <button class="btn" type="submit" id="btn-transferir">Confirmar transferência</button>
-  </form>
-</section>
-<section class="painel stock-movimentos-link">
-  <h2>Movimentações</h2>
-  <p class="legenda">Consulte entradas, vendas, perdas, contagens físicas e transferências em uma tela própria, com filtros e histórico completo.</p>
-  <a class="btn" href="movimentacoes.html">Abrir histórico de movimentações</a>
-</section>
+    <div class="barra-busca"><input type="search" id="campo-busca-estoque" placeholder="Buscar produto, marca, categoria ou embalagem…" autocomplete="off" /></div>
+    <div id="lista-produtos-estoque"><p class="mensagem-vazio">Carregando produtos…</p></div>
+  </section>
 
-</section>
-
-
+  <section class="painel">
+    <h2>Como funciona</h2>
+    <p class="legenda">A quantidade da geladeira e da parte seca é independente. Salvar um produto atualiza os dois saldos e registra o histórico. Os produtos que você ainda não conferiu permanecem com o saldo anterior.</p>
+    <a class="btn btn-secundario" href="graficos.html">Ver histórico e gráficos do estoque</a>
+  </section>
 </main>
-<script type="module" src="js/estoque-saldos.js"></script>
+
 <script type="module" src="js/estoque.js"></script>
   <script type="module" src="js/theme.js"></script>
   <script type="module" src="js/nav.js"></script>
