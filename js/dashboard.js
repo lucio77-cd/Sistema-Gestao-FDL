@@ -1,7 +1,7 @@
 import { db } from "./firebase-config.js";
 import { protegerPagina } from "./auth-guard.js";
 import { iniciarNavegacao } from "./nav.js";
-import { calcularStatus, formatarDiasRestantes, seloHtml, escapeHtml, loteAtivo } from "./status.js";
+import { calcularStatus, formatarDiasRestantes, seloHtml, escapeHtml } from "./status.js";
 import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 iniciarNavegacao();
