@@ -6,15 +6,17 @@ export function iniciarNavegacao() {
   const menu = document.getElementById("menu-mais");
   const botaoMais = document.getElementById("btn-mais");
 
-  // Navegação reduzida ao propósito atual: acompanhar validades.
   if (barra) {
     barra.querySelectorAll('a[href="vistoria.html"], a[href="promocoes.html"]').forEach(el => el.remove());
     if (!barra.querySelector('a[href="bebidas.html"]')) {
       const bebidas = document.createElement("a");
-      bebidas.href = "bebidas.html"; bebidas.className = "tabbar-item"; bebidas.dataset.pagina = "bebidas";
+      bebidas.href = "bebidas.html";
+      bebidas.className = "tabbar-item";
+      bebidas.dataset.pagina = "bebidas";
       bebidas.innerHTML = '<span aria-hidden="true">◷</span><span>Bebidas</span>';
       const inicio = barra.querySelector('a[href="index.html"]');
-      if (inicio) inicio.insertAdjacentElement("afterend", bebidas); else barra.prepend(bebidas);
+      if (inicio) inicio.insertAdjacentElement("afterend", bebidas);
+      else barra.prepend(bebidas);
     }
     const linkValidades = barra.querySelector('a[href="validade-doces.html"]') ||
       (() => {
@@ -23,8 +25,8 @@ export function iniciarNavegacao() {
         a.className = "tabbar-item";
         a.dataset.pagina = "validade-doces";
         a.innerHTML = '<span aria-hidden="true">◷</span><span>Validades</span>';
-        const inicio = barra.querySelector('a[href="index.html"]');
-        if (inicio) inicio.insertAdjacentElement("afterend", a);
+        const bebidas = barra.querySelector('a[href="bebidas.html"]');
+        if (bebidas) bebidas.insertAdjacentElement("afterend", a);
         else barra.prepend(a);
         return a;
       })();
@@ -35,13 +37,13 @@ export function iniciarNavegacao() {
   if (menu) {
     menu.querySelectorAll("a").forEach(a => {
       const href = a.getAttribute("href") || "";
-      if (!["configuracoes.html", "#"].includes(href)) a.remove();
+      if (!["configuracoes.html", "#", "ofertas-padaria.html", "produtos.html"].includes(href)) a.remove();
     });
-    if (!menu.querySelector('a[href="validade-doces.html"]')) {
+    if (!menu.querySelector('a[href="ofertas-padaria.html"]')) {
       const a = document.createElement("a");
-      a.href = "validade-doces.html";
-      a.dataset.pagina = "validade-doces";
-      a.textContent = "Validades";
+      a.href = "ofertas-padaria.html";
+      a.dataset.pagina = "ofertas-padaria";
+      a.textContent = "Ofertas da padaria";
       menu.prepend(a);
     }
     if (!menu.querySelector('a[href="produtos.html"]')) {
