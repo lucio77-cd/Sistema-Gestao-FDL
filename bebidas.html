@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>Validade das bebidas — Gestão FDL</title>
+<link rel="stylesheet" href="css/styles.css"><meta name="theme-color" content="#171B20">
+<link rel="stylesheet" href="css/theme-dark.css" id="theme-dark-stylesheet" media="not all">
+<script>(function(){try{var p=localStorage.getItem("fdl-theme-preference")||"dark";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.getElementById("theme-dark-stylesheet").media=d?"all":"not all";}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
+</head>
+<body data-pagina-atual="bebidas">
+<header class="topo"><div class="topo-marca">Gestão FDL</div><div class="topo-sub" id="nome-estabelecimento">Carregando…</div></header>
+<main>
+  <p class="doces-sobretitulo">CONTROLE DE VALIDADE</p><h1>Bebidas</h1>
+  <p class="legenda">Registre cada lote de bebida com quantidade, local e data de vencimento. Este controle não altera saldo de estoque nem registra vendas ou movimentações.</p>
+  <section class="painel">
+    <h2 id="bebida-form-titulo">Adicionar lote de bebida</h2>
+    <form id="form-bebida" class="doces-form">
+      <div class="doces-campo doces-campo--nome"><label for="bebida-produto">Produto</label><select id="bebida-produto" required><option value="">Carregando produtos…</option></select></div>
+      <div class="doces-campo"><label for="bebida-local">Local</label><select id="bebida-local" required><option value="Geladeira">Geladeira</option><option value="Estoque seco">Prateleira / estoque seco</option></select></div>
+      <div class="doces-campo"><label for="bebida-quantidade">Quantidade no lote</label><input id="bebida-quantidade" type="number" min="1" max="1000000" step="1" value="1" required></div>
+      <div class="doces-campo"><label for="bebida-validade">Data de vencimento</label><input id="bebida-validade" type="date" required></div>
+      <div class="doces-form-acoes"><button class="btn" id="bebida-salvar" type="submit">Salvar lote</button><button class="btn btn-secundario" id="bebida-cancelar" type="button" hidden>Cancelar edição</button></div>
+    </form>
+  </section>
+  <section class="doces-lista-secao"><div class="doces-lista-topo"><div><h2>Lotes de bebidas</h2><p class="legenda">Os vencimentos mais próximos aparecem primeiro.</p></div><select id="bebida-filtro" aria-label="Filtrar lotes"><option value="ativos">Ativos</option><option value="todos">Todos</option><option value="encerrados">Encerrados</option></select></div><div id="bebida-lista"><p class="mensagem-vazio">Carregando lotes…</p></div></section>
+</main>
+<nav class="tabbar" aria-label="Navegação principal">
+<a href="index.html" class="tabbar-item" data-pagina="dashboard"><span>⌂</span><span>Início</span></a>
+<a href="bebidas.html" class="tabbar-item" data-pagina="bebidas"><span>◷</span><span>Bebidas</span></a>
+<a href="validade-doces.html" class="tabbar-item" data-pagina="validade-doces"><span>▤</span><span>Prateleira / Padaria</span></a>
+<a href="produtos.html" class="tabbar-item" data-pagina="produtos"><span>▦</span><span>Produtos</span></a>
+<button type="button" class="tabbar-item" id="btn-mais" aria-haspopup="true" aria-expanded="false"><span>•••</span><span>Mais</span></button>
+</nav>
+<div class="menu-mais" id="menu-mais" hidden><a href="configuracoes.html" data-pagina="configuracoes">Configurações</a><a href="#" id="link-sair">Sair</a></div>
+<script type="module" src="js/bebidas.js"></script><script type="module" src="js/theme.js"></script>
+</body></html>
