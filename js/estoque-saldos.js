@@ -55,6 +55,8 @@ protegerPagina(async ({ estabelecimento }) => {
       return;
     }
 
+    let totalUnidades = 0;
+    let produtosComSaldo = 0;
     lista.innerHTML = produtos.map(produto => {
       const saldo = saldosPorProduto.get(produto.id) || {};
       const local = produto.localEstoque;
@@ -62,6 +64,8 @@ protegerPagina(async ({ estabelecimento }) => {
         ? produto.locaisEstoque
         : (local === "geladeira" || local === "seco" ? [local] : ["geladeira","seco"]);
       const quantidade = locais.reduce((soma, campo) => soma + numero(saldo[campo]), 0);
+      totalUnidades += quantidade;
+      if (quantidade > 0) produtosComSaldo++;
       const detalhe = locais.length === 2
         ? "Geladeira: " + numero(saldo.geladeira) + " · Parte seca: " + numero(saldo.seco)
         : (locais[0] === "geladeira" ? "Geladeira" : "Parte seca");
@@ -72,6 +76,10 @@ protegerPagina(async ({ estabelecimento }) => {
         '<span class="selo ' + (quantidade > 0 ? "selo--normal" : "selo--sem-validade") + '">' +
         quantidade + ' un.</span></div></article>';
     }).join("");
+    const totalEl = document.getElementById("total-unidades-estoque");
+    const produtosEl = document.getElementById("total-produtos-com-saldo");
+    if (totalEl) totalEl.textContent = totalUnidades.toLocaleString("pt-BR") + " un.";
+    if (produtosEl) produtosEl.textContent = String(produtosComSaldo);
   } catch (erro) {
     console.error("Falha ao consultar os saldos registrados:", erro);
     lista.innerHTML = '<p class="mensagem-vazio">Não foi possível consultar os saldos registrados. Verifique a permissão de leitura das coleções produtos e estoque. O detalhe técnico está no console do navegador.</p>';
