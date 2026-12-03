@@ -21,6 +21,7 @@ const ICONES = {
 
 const PRINCIPAIS = [
   ["index.html", "dashboard", "Início", "inicio"],
+  ["estoque.html", "estoque", "Estoque", "estoque"],
   ["bebidas.html", "bebidas", "Bebidas", "bebidas"],
   ["validade-doces.html", "validade-doces", "Validades", "validades"],
   ["ofertas-padaria.html", "ofertas-padaria", "Ofertas da padaria", "ofertas"]
@@ -29,7 +30,6 @@ const PRINCIPAIS = [
 const SECUNDARIOS = [
   ["vistoria.html", "vistoria", "Vistoria", "vistoria"],
   ["produtos.html", "produtos", "Produtos", "produtos"],
-  ["estoque.html", "estoque", "Estoque", "estoque"],
   ["movimentacoes.html", "movimentacoes", "Movimentações", "movimentacoes"],
   ["graficos.html", "graficos", "Gráficos", "graficos"],
   ["previsao.html", "previsao", "Previsão", "previsao"],
