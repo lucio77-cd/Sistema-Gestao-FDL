@@ -9,6 +9,7 @@ const $ = id => document.getElementById(id);
 const dataPt = value => value ? value.split("-").reverse().join("/") : "Sem data";
 
 protegerPagina(async ({ estabelecimento }) => {
+  try {
   $("nome-estabelecimento").textContent = estabelecimento.nome;
   const [bebidasSnap, prateleiraSnap] = await Promise.all([
     getDocs(query(collection(db,"lotes"),where("estabelecimentoId","==",estabelecimento.id))),
@@ -41,4 +42,8 @@ protegerPagina(async ({ estabelecimento }) => {
     ${x.producao?`<div class="lote-meta">Produção: ${dataPt(x.producao)}</div>`:""}</div>
     <div class="lote-dados"><div class="lote-dias lote-dias--${x.status}">${formatarDiasRestantes(x.dias)}</div><div class="lote-meta">Vence: ${dataPt(x.data)}</div></div>
   </a>`).join("");
-}).catch(erro=>{console.error(erro);$("painel-vencimentos").innerHTML='<p class="mensagem-vazio">Não foi possível carregar as validades. Confira as permissões do Firestore.</p>';});
+  } catch (erro) {
+    console.error("Falha ao carregar painel de validades:", erro);
+    $("painel-vencimentos").innerHTML = '<p class="mensagem-vazio">Não foi possível carregar as validades. Confira as permissões do Firestore.</p>';
+  }
+});
