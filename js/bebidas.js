@@ -36,7 +36,7 @@ function renderizar(){
   if(!itens.length){lista.innerHTML='<p class="mensagem-vazio">Nenhum lote neste filtro.</p>';return;}
   const padrao=Number(estabelecimento.diasAlertaPadrao??3);
   lista.innerHTML=itens.map(x=>{
-    const encerrado=!loteAtivo(x), status=calcularStatus(x.dataVencimento,Number(x.diasAlerta??padrao),false);
+    const encerrado=!ativo(x), status=calcularStatus(x.dataVencimento,Number(x.diasAlerta??padrao),false);
     return `<article class="doce-card ${encerrado?"doce-card--encerrado":""}" data-id="${escapeHtml(x.id)}">
       <div class="doce-card-conteudo"><div class="doce-card-titulo"><h3>${escapeHtml(x.produtoNome||"Bebida")}</h3>${encerrado?'<span class="selo selo--sem-validade">Encerrado</span>':seloHtml(status.status)}</div>
       <div class="doce-card-dados"><span>${Number(x.quantidade)||0} unidades</span><span>${escapeHtml(x.local||"—")}</span><span>Vencimento: <strong>${String(x.dataVencimento||"").split("-").reverse().join("/")||"—"}</strong></span><span>${encerrado?"Fora de acompanhamento":formatarDiasRestantes(status.diasRestantes)}</span></div></div>
