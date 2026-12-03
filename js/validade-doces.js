@@ -152,9 +152,6 @@ function limparFormulario() {
   $("doce-tipo").value = "prateleira";
   $("doce-producao").value = "";
   $("campo-data-producao").hidden = true;
-  $("doce-tipo").value = "prateleira";
-  $("doce-producao").value = "";
-  $("campo-data-producao").hidden = true;
   $("doce-lote").value = "";
   editandoId = null;
   $("doces-form-titulo").textContent = "Adicionar lote";
@@ -272,16 +269,8 @@ $("doce-tipo").addEventListener("change", () => {
   $("campo-data-producao").hidden = !padaria;
   $("doce-producao").required = padaria;
 });
-$("doce-tipo").addEventListener("change", () => {
-  const padaria = $("doce-tipo").value === "padaria";
-  $("campo-data-producao").hidden = !padaria;
-  $("doce-producao").required = padaria;
-});
-$("doce-tipo").addEventListener("change", () => {
-  const padaria = $("doce-tipo").value === "padaria";
-  $("campo-data-producao").hidden = !padaria;
-  $("doce-producao").required = padaria;
-});
+
+
 $("doces-filtro").addEventListener("change", renderizar);
 
 lista.addEventListener("click", async (evento) => {
