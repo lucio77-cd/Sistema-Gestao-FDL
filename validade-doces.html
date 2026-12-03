@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
-<title>Prateleira e padaria — Gestão FDL</title>
+<title>Validade da prateleira — Gestão FDL</title>
 <link rel="stylesheet" href="css/styles.css" />
 <meta name="theme-color" content="#171B20" />
 <link rel="stylesheet" href="css/theme-dark.css" id="theme-dark-stylesheet" media="not all" />
@@ -19,8 +19,9 @@
     <div class="doces-cabecalho">
       <div>
         <p class="doces-sobretitulo">CONTROLE SIMPLES DE VALIDADE</p>
-        <h1>Prateleira e padaria</h1>
-        <p class="legenda">Acompanhe produtos industrializados da prateleira e itens da padaria colocados em oferta. Para a padaria, registre também a data de produção. Este controle não movimenta estoque.</p>
+        <h1>Validade da prateleira</h1>
+        <p class="legenda">Acompanhe produtos industrializados, como chocolates, biscoitos e snacks. Os produtos da padaria em oferta têm uma página e um histórico próprios.</p>
+        <p><a class="btn btn-secundario" href="ofertas-padaria.html">Ir para Ofertas da Padaria</a></p>
       </div>
       <div class="doces-cabecalho-icone" aria-hidden="true">🍫</div>
     </div>
@@ -39,7 +40,7 @@
       <form id="form-doce" class="doces-form">
         <div class="doces-campo doces-campo--nome">
           <label for="doce-tipo">Tipo de acompanhamento</label>
-          <select id="doce-tipo" required><option value="prateleira">Produto de prateleira</option><option value="padaria">Produto da padaria em oferta</option></select>
+          <input id="doce-tipo" type="hidden" value="prateleira">
           <label for="doce-produto">Produto cadastrado</label>
           <select id="doce-produto" required><option value="">Carregando produtos…</option></select>
           <small class="legenda">Ex.: Trento, KitKat, Bis, wafer e chocolates. Se não estiver na lista, cadastre primeiro em Produtos.</small>
@@ -52,10 +53,7 @@
           <label for="doce-lote">Lote (opcional)</label>
           <input id="doce-lote" type="text" maxlength="60" placeholder="Código impresso na embalagem" />
         </div>
-        <div class="doces-campo" id="campo-data-producao" hidden>
-          <label for="doce-producao">Data de produção</label>
-          <input id="doce-producao" type="date" />
-        </div>
+        <input id="doce-producao" type="hidden" value="">
         <div class="doces-campo">
           <label for="doce-validade">Data de vencimento</label>
           <input id="doce-validade" type="date" required />
