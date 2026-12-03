@@ -146,7 +146,10 @@ function renderizar() {
 
 function limparFormulario() {
   form.reset();
-  $("doce-quantidade").value = "1";\n  $("doce-tipo").value = "prateleira";\n  $("doce-producao").value = "";\n  $("campo-data-producao").hidden = true;
+  $("doce-quantidade").value = "1";
+  $("doce-tipo").value = "prateleira";
+  $("doce-producao").value = "";
+  $("campo-data-producao").hidden = true;\n  $("doce-tipo").value = "prateleira";\n  $("doce-producao").value = "";\n  $("campo-data-producao").hidden = true;
   $("doce-lote").value = "";
   editandoId = null;
   $("doces-form-titulo").textContent = "Adicionar lote";
@@ -170,7 +173,10 @@ function iniciarEdicao(id) {
     seletorProduto.add(new Option(`${registro.nome} (registro anterior)`, legado, true, true));
   }
 
-  $("doce-tipo").value = registro.tipoControle || "prateleira";\n  $("doce-producao").value = registro.dataProducao || "";\n  $("campo-data-producao").hidden = $("doce-tipo").value !== "padaria";\n  $("doce-quantidade").value = String(registro.quantidade ?? 1);
+  $("doce-tipo").value = registro.tipoControle || "prateleira";\n  $("doce-producao").value = registro.dataProducao || "";\n  $("campo-data-producao").hidden = $("doce-tipo").value !== "padaria";\n  $("doce-tipo").value = registro.tipoControle || "prateleira";
+  $("doce-producao").value = registro.dataProducao || "";
+  $("campo-data-producao").hidden = $("doce-tipo").value !== "padaria";
+  $("doce-quantidade").value = String(registro.quantidade ?? 1);
   $("doce-validade").value = registro.dataVencimento || "";
   $("doce-lote").value = registro.lote || "";
   $("doce-observacao").value = registro.observacao || "";
@@ -217,6 +223,8 @@ form.addEventListener("submit", async (evento) => {
     const dados = {
       ...dadosProduto,
       quantidade,
+      tipoControle,
+      dataProducao: tipoControle === "padaria" ? dataProducao : null,
       dataVencimento,
       lote,
       observacao,
@@ -245,7 +253,12 @@ form.addEventListener("submit", async (evento) => {
   }
 });
 
-$("doce-cancelar").addEventListener("click", limparFormulario);\n$("doce-tipo").addEventListener("change", () => {\n  const padaria = $("doce-tipo").value === "padaria";\n  $("campo-data-producao").hidden = !padaria;\n  $("doce-producao").required = padaria;\n});
+$("doce-cancelar").addEventListener("click", limparFormulario);
+$("doce-tipo").addEventListener("change", () => {
+  const padaria = $("doce-tipo").value === "padaria";
+  $("campo-data-producao").hidden = !padaria;
+  $("doce-producao").required = padaria;
+});\n$("doce-tipo").addEventListener("change", () => {\n  const padaria = $("doce-tipo").value === "padaria";\n  $("campo-data-producao").hidden = !padaria;\n  $("doce-producao").required = padaria;\n});
 $("doces-filtro").addEventListener("change", renderizar);
 
 lista.addEventListener("click", async (evento) => {
