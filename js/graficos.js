@@ -12,6 +12,7 @@ let chartDia = null;
 let chartProdutos = null;
 let sessoesHistorico = [];
 let contagensHistorico = [];
+let movimentosHistoricoEstoque = [];
 let produtosHistorico = [];
 let chartHistorico = null;
 let produtosEstoqueGrafico = [];
@@ -35,14 +36,17 @@ protegerPagina(async ({ estabelecimento }) => {
     // O histórico das vistorias é complementar ao relatório de vendas.
     // Se as coleções históricas não estiverem acessíveis, os gráficos de vendas continuam funcionando.
     try {
-      const [sessoesSnap, contagensSnap, produtosSnap] = await Promise.all([
+      const [sessoesSnap, contagensSnap, produtosSnap, movimentosSnap] = await Promise.all([
         getDocs(query(collection(db, "vistoriasEstoque"), where("estabelecimentoId", "==", estabelecimento.id))),
         getDocs(query(collection(db, "contagensEstoque"), where("estabelecimentoId", "==", estabelecimento.id))),
-        getDocs(query(collection(db, "produtos"), where("estabelecimentoId", "==", estabelecimento.id)))
+        getDocs(query(collection(db, "produtos"), where("estabelecimentoId", "==", estabelecimento.id))),
+        getDocs(query(collection(db, "movimentosEstoque"), where("estabelecimentoId", "==", estabelecimento.id)))
       ]);
       sessoesHistorico = sessoesSnap.docs.map(d => ({ id: d.id, ...d.data() }))
         .filter(s => s.status === "finalizada");
       contagensHistorico = contagensSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      movimentosHistoricoEstoque = movimentosSnap.docs.map(d => ({ id:d.id, ...d.data() }))
+        .filter(m => m.tipo === "contagem" && m.origem === "estoque-produto");
       produtosHistorico = produtosSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       iniciarHistoricoVistorias();
     } catch (erroHistorico) {
@@ -225,15 +229,21 @@ function renderizarHistoricoVistorias() {
   }
 
   const sessoesPorId = new Map(sessoesHistorico.map(s => [s.id, s]));
-  const historico = contagensHistorico
+  const historicoDireto = movimentosHistoricoEstoque
+    .filter(m => m.produtoId === produtoId)
+    .map(m => ({ ...m, data:dataDoMovimento(m), quantidade:Number(m.quantidadeContada ?? m.quantidade) || 0 }))
+    .filter(m => m.data)
+    .sort((a,b) => a.data - b.data);
+  const historicoLegado = contagensHistorico
     .filter(c => c.produtoId === produtoId && sessoesPorId.has(c.sessaoId))
     .map(c => {
       const sessao = sessoesPorId.get(c.sessaoId);
       const data = dataDoMovimento({ registradoEm: sessao.finalizadaEm || sessao.createdAt || sessao.criadaEm });
-      return { ...c, sessao, data, quantidade: Number(c.quantidade) || 0 };
+      return { ...c, sessao, data, quantidade:Number(c.quantidade)||0 };
     })
     .filter(c => c.data)
     .sort((a,b) => a.data - b.data);
+  const historico = historicoDireto.length ? historicoDireto : historicoLegado;
 
   const periodoSelecionado = document.getElementById("filtro-historico-periodo").value;
   const diasPeriodo = periodoSelecionado === "all" ? 0 : Number(periodoSelecionado);
@@ -263,27 +273,29 @@ function renderizarHistoricoVistorias() {
   // Cada sessão é um ponto no tempo. Duas séries mantêm Geladeira e Parte
   // seca separadas, evitando somar ou confundir contagens de armários distintos.
   const locaisHistorico = [
-    { chave: "geladeira", rotulo: "Geladeira" },
-    { chave: "seco", rotulo: "Parte seca" }
+    { chave:"geladeira", rotulo:"Geladeira" },
+    { chave:"seco", rotulo:"Parte seca" }
   ];
   const sessoesOrdenadas = historico;
+  const direto = historicoDireto.length > 0;
   chartHistorico = new Chart(canvas, {
     type: "line",
     data: {
       labels: sessoesOrdenadas.map(c => c.data.toLocaleDateString("pt-BR") + " " +
         c.data.toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" })),
       datasets: locaisHistorico
-        .filter(local => sessoesOrdenadas.some(c => (c.local === local.chave || (local.chave === "geladeira" && c.local === "Geladeira"))))
+        .filter(local => direto
+          ? sessoesOrdenadas.some(c => c[local.chave] !== undefined)
+          : sessoesOrdenadas.some(c => (c.local === local.chave || (local.chave === "geladeira" && c.local === "Geladeira"))))
         .map(local => ({
-          label: local.rotulo,
-          data: sessoesOrdenadas.map(c =>
-            (c.local === local.chave || (local.chave === "geladeira" && c.local === "Geladeira"))
-              ? c.quantidade : null
-          ),
-          tension: 0.25,
-          spanGaps: false,
-          pointRadius: 4,
-          pointHoverRadius: 6
+          label:local.rotulo,
+          data:sessoesOrdenadas.map(c => direto
+            ? (c[local.chave] === undefined ? null : Number(c[local.chave]) || 0)
+            : ((c.local === local.chave || (local.chave === "geladeira" && c.local === "Geladeira")) ? c.quantidade : null)),
+          tension:0.25,
+          spanGaps:false,
+          pointRadius:4,
+          pointHoverRadius:6
         }))
     },
     options: {
