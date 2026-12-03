@@ -9,6 +9,13 @@ export function iniciarNavegacao() {
   // Navegação reduzida ao propósito atual: acompanhar validades.
   if (barra) {
     barra.querySelectorAll('a[href="vistoria.html"], a[href="promocoes.html"]').forEach(el => el.remove());
+    if (!barra.querySelector('a[href="bebidas.html"]')) {
+      const bebidas = document.createElement("a");
+      bebidas.href = "bebidas.html"; bebidas.className = "tabbar-item"; bebidas.dataset.pagina = "bebidas";
+      bebidas.innerHTML = '<span aria-hidden="true">◷</span><span>Bebidas</span>';
+      const inicio = barra.querySelector('a[href="index.html"]');
+      if (inicio) inicio.insertAdjacentElement("afterend", bebidas); else barra.prepend(bebidas);
+    }
     const linkValidades = barra.querySelector('a[href="validade-doces.html"]') ||
       (() => {
         const a = document.createElement("a");
