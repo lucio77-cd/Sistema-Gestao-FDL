@@ -31,7 +31,8 @@ async function carregarLotes(){
 }
 function renderizar(){
   const filtro=$("bebida-filtro").value;
-  const itens=lotes.filter(x=>filtro==="todos"||(filtro==="ativos"?loteAtivo(x):!loteAtivo(x)));
+  const ativo=x=>!x.encerrado && Number(x.quantidade)>0;
+  const itens=lotes.filter(x=>filtro==="todos"||(filtro==="ativos"?ativo(x):!ativo(x)));
   if(!itens.length){lista.innerHTML='<p class="mensagem-vazio">Nenhum lote neste filtro.</p>';return;}
   const padrao=Number(estabelecimento.diasAlertaPadrao??3);
   lista.innerHTML=itens.map(x=>{
