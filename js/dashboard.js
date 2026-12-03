@@ -17,7 +17,7 @@ protegerPagina(async ({ estabelecimento }) => {
   ]);
   const padrao = Number(estabelecimento.diasAlertaPadrao ?? 3);
   const itens = [];
-  bebidasSnap.docs.filter(d => loteAtivo(d.data())).forEach(d => {
+  bebidasSnap.docs.filter(d => !d.data().encerrado && Number(d.data().quantidade) > 0).forEach(d => {
     const x=d.data(); if(!x.dataVencimento) return;
     const s=calcularStatus(x.dataVencimento,Number(x.diasAlerta ?? padrao),false);
     itens.push({id:d.id,nome:x.produtoNome||"Bebida",tipo:"Bebida",quantidade:x.quantidade,data:x.dataVencimento,local:x.local,status:s.status,dias:s.diasRestantes,url:"bebidas.html"});
