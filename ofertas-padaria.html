@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Ofertas da Padaria — Gestão FDL</title>
+<link rel="stylesheet" href="css/styles.css">
+<meta name="theme-color" content="#171B20">
+<link rel="stylesheet" href="css/theme-dark.css" id="theme-dark-stylesheet" media="not all">
+<style>
+.oferta-cabecalho{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.2rem}
+.oferta-icone{width:64px;height:64px;display:grid;place-items:center;border-radius:18px;background:var(--surface);border:1px solid var(--steel-light);font-size:2rem;flex:none}
+.oferta-resumo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;margin:1rem 0}
+.oferta-resumo article{background:var(--surface);border:1px solid var(--steel-light);border-radius:8px;padding:1rem;min-width:0}
+.oferta-resumo span{display:block;color:var(--ink-soft);font-size:.78rem}
+.oferta-resumo strong{display:block;font-size:1.6rem;margin-top:.2rem;font-variant-numeric:tabular-nums}
+.oferta-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.oferta-form-grid .campo{min-width:0}
+.oferta-form-grid .campo--full{grid-column:1/-1}
+.oferta-form-grid label{display:block;margin-bottom:.35rem;font-weight:600;font-size:.88rem}
+.oferta-form-grid input{width:100%;box-sizing:border-box}
+.oferta-ajuda{font-size:.82rem;color:var(--ink-soft);margin:.7rem 0 0}
+.oferta-grafico-area{height:310px;position:relative}
+.oferta-lista{display:grid;gap:.65rem}
+.oferta-item{display:flex;align-items:center;justify-content:space-between;gap:1rem;background:var(--surface);border:1px solid var(--steel-light);border-radius:8px;padding:.9rem 1rem}
+.oferta-item h3{margin:0 0 .3rem;font-size:1rem}
+.oferta-item p{margin:.2rem 0;color:var(--ink-soft);font-size:.83rem}
+.oferta-item strong{font-variant-numeric:tabular-nums}
+.oferta-item-acoes{display:flex;gap:.8rem;flex:none}
+.oferta-filtro{max-width:420px}
+@media(max-width:600px){.oferta-resumo{gap:.45rem}.oferta-resumo article{padding:.7rem .55rem}.oferta-resumo span{font-size:.68rem}.oferta-resumo strong{font-size:1.35rem}.oferta-form-grid{grid-template-columns:1fr}.oferta-form-grid .campo--full{grid-column:auto}.oferta-cabecalho{align-items:flex-start}.oferta-icone{width:52px;height:52px;font-size:1.6rem}.oferta-item{align-items:flex-start}.oferta-item-acoes{flex-direction:column;gap:.25rem}}
+</style>
+<script>(function(){try{var p=localStorage.getItem("fdl-theme-preference")||"dark";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.getElementById("theme-dark-stylesheet").media=d?"all":"not all";}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
+</head>
+<body data-pagina-atual="ofertas-padaria">
+<header class="topo"><div class="topo-marca">Gestão FDL</div><div class="topo-sub" id="nome-estabelecimento">Carregando…</div></header>
+<main>
+  <div class="oferta-cabecalho">
+    <div><p class="doces-sobretitulo">HISTÓRICO DA PADARIA</p><h1>Ofertas da padaria</h1><p class="legenda">Registre os produtos colocados em oferta no próprio dia do vencimento. O registro não movimenta estoque nem Caixa.</p></div>
+    <div class="oferta-icone" aria-hidden="true">🥐</div>
+  </div>
+
+  <section class="oferta-resumo" aria-live="polite">
+    <article><span>Registros</span><strong id="ofertas-total-registros">—</strong></article>
+    <article><span>Unidades em oferta</span><strong id="ofertas-total-unidades">—</strong></article>
+    <article><span>Produtos diferentes</span><strong id="ofertas-total-produtos">—</strong></article>
+  </section>
+
+  <section class="painel">
+    <h2 id="oferta-form-titulo">Registrar produto em oferta</h2>
+    <form id="form-oferta" class="oferta-form-grid">
+      <div class="campo campo--full"><label for="oferta-produto">Nome do produto</label><input id="oferta-produto" type="text" maxlength="160" placeholder="Ex.: Cuca de farofa" required></div>
+      <div class="campo"><label for="oferta-producao">Data de produção</label><input id="oferta-producao" type="date" required></div>
+      <div class="campo"><label for="oferta-vencimento">Data de vencimento / oferta</label><input id="oferta-vencimento" type="date" required></div>
+      <div class="campo"><label for="oferta-quantidade">Quantidade colocada em oferta</label><input id="oferta-quantidade" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="1" required></div>
+      <div class="campo campo--full"><p class="oferta-ajuda">A data da oferta é automaticamente considerada igual à data de vencimento. Cada registro fica no histórico, mesmo que o produto seja cadastrado novamente em outro dia.</p></div>
+      <div class="campo campo--full"><div class="doces-form-acoes"><button class="btn" id="oferta-salvar" type="submit">Salvar registro</button><button class="btn btn-secundario" id="oferta-cancelar" type="button" hidden>Cancelar edição</button></div></div>
+    </form>
+  </section>
+
+  <section class="painel">
+    <h2>Histórico em gráfico</h2>
+    <p class="legenda">Quantidade registrada em oferta por dia. Selecione um produto para analisar somente o histórico dele.</p>
+    <label for="oferta-filtro-produto">Filtrar gráfico por produto</label>
+    <select id="oferta-filtro-produto" class="oferta-filtro"><option value="">Todos os produtos</option></select>
+    <p class="legenda" id="oferta-resumo-grafico">Carregando histórico…</p>
+    <div class="oferta-grafico-area" id="oferta-grafico-area"><canvas id="grafico-ofertas"></canvas></div>
+    <p class="mensagem-vazio" id="oferta-grafico-vazio" hidden>Nenhum registro encontrado para este filtro.</p>
+  </section>
+
+  <section class="painel">
+    <h2>Registros de ofertas</h2>
+    <p class="legenda">Cada linha representa uma entrada em oferta. Os registros anteriores são mantidos para consulta.</p>
+    <div class="oferta-lista" id="ofertas-lista" aria-live="polite"><p class="mensagem-vazio">Carregando registros…</p></div>
+  </section>
+</main>
+<nav class="tabbar" aria-label="Navegação principal">
+  <a href="index.html" class="tabbar-item" data-pagina="dashboard"><span aria-hidden="true">⌂</span><span>Início</span></a>
+  <a href="bebidas.html" class="tabbar-item" data-pagina="bebidas"><span aria-hidden="true">◷</span><span>Bebidas</span></a>
+  <a href="validade-doces.html" class="tabbar-item" data-pagina="validade-doces"><span aria-hidden="true">▤</span><span>Validades</span></a>
+  <button type="button" class="tabbar-item" id="btn-mais" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">•••</span><span>Mais</span></button>
+</nav>
+<div class="menu-mais" id="menu-mais" hidden><a href="ofertas-padaria.html" data-pagina="ofertas-padaria">Ofertas da padaria</a><a href="produtos.html" data-pagina="produtos">Produtos</a><a href="configuracoes.html" data-pagina="configuracoes">Configurações</a><a href="#" id="link-sair">Sair</a></div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script type="module" src="js/ofertas-padaria.js"></script>
+<script type="module" src="js/theme.js"></script>
+</body>
+</html>
