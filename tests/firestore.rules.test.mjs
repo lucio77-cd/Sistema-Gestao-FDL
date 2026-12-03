@@ -243,6 +243,17 @@ describe("histórico de ofertas da padaria", () => {
     await assertFails(deleteDoc(ref));
   });
 
+
+  it("permite corrigir os dados de uma oferta sem mudar o estabelecimento", async () => {
+    const db = usuarioA();
+    const ref = doc(db, "ofertasPadaria", "oferta-correcao");
+    await assertSucceeds(setDoc(ref, oferta(estabelecimentoA.id)));
+    await assertSucceeds(updateDoc(ref, {
+      quantidade: 9,
+      atualizadoEm: Timestamp.now()
+    }));
+  });
+
   it("isola a leitura de ofertas por estabelecimento", async () => {
     const dbA = usuarioA();
     const dbB = usuarioB();
