@@ -226,9 +226,39 @@ function renderizarTudo() {
   atualizarResumo();
   renderizarEstoqueBaixo();
   renderizarSessao();
+  renderizarEtapasSalvas();
   renderizarLista();
   preencherFiltrosListaWhatsApp();
   if (localListaWhatsApp) gerarListaWhatsApp(localListaWhatsApp);
+}
+
+function renderizarEtapasSalvas() {
+  const container = document.getElementById("lista-etapas-estoque");
+  if (!container) return;
+  if (!sessoesDisponiveis) {
+    container.innerHTML = '<p class="mensagem-vazio">Não foi possível consultar as etapas salvas.</p>';
+    return;
+  }
+  const finalizadas = sessoes
+    .filter(s => s.status === "finalizada")
+    .sort((a,b) => dataMillis(b.finalizadaEm || b.updatedAt || b.createdAt) - dataMillis(a.finalizadaEm || a.updatedAt || a.createdAt));
+  const recentes = new Map();
+  finalizadas.forEach(s => {
+    const categoria = String(s.categoriaFiltro || "").trim() || "Todos os tipos";
+    const embalagem = String(s.embalagemFiltro || "").trim();
+    const chave = categoria.toLocaleLowerCase("pt-BR") + "|" + embalagem.toLocaleLowerCase("pt-BR");
+    if (!recentes.has(chave)) recentes.set(chave, s);
+  });
+  if (!recentes.size) {
+    container.innerHTML = '<p class="mensagem-vazio">Nenhuma etapa finalizada ainda. Comece pelo grupo que você está contando agora.</p>';
+    return;
+  }
+  container.innerHTML = [...recentes.values()].map(s => {
+    const grupo = [s.categoriaFiltro || "Todos os tipos", s.embalagemFiltro].filter(Boolean).join(" · ");
+    return '<article class="stock-item"><div class="stock-item-head"><div><strong>' + esc(grupo) +
+      '</strong><small>Última conferência: ' + esc(formatarDataHora(s.finalizadaEm || s.updatedAt || s.createdAt)) +
+      ' · ' + numero(s.quantidadeItensContados) + ' contagens</small></div><span class="selo selo--normal">Salvo</span></div></article>';
+  }).join("");
 }
 
 function preencherProdutosTransferencia() {
@@ -644,13 +674,13 @@ function renderizarSessao() {
       .sort((a,b) => a.localeCompare(b, "pt-BR", {sensitivity:"base"}));
     const opcoesSelect = (campo, rotuloTodos) => '<option value="">' + rotuloTodos + '</option>' +
       opcoesUnicas(campo).map(valor => '<option value="' + esc(valor) + '">' + esc(valor) + '</option>').join("");
-    painelSessao.innerHTML = '<h2>Vistoria de estoque</h2>' + resumoAnterior +
+    painelSessao.innerHTML = '<h2>Etapa de contagem</h2>' + resumoAnterior +
       '<p class="legenda">Escolha o grupo que vai conferir agora. Cada produto aparece uma vez, com um campo para a geladeira e outro para a parte seca. Os locais em que o produto já está cadastrado precisam ser preenchidos (use Zerou se não houver); o outro local é opcional.</p>' +
       '<div class="stock-form-grid stock-vistoria-filtros">' +
       '<div><label for="filtro-inicio-categoria">Tipo</label><select id="filtro-inicio-categoria">' + opcoesSelect("categoria", "Todos os tipos") + '</select></div>' +
       '<div><label for="filtro-inicio-embalagem">Embalagem</label><select id="filtro-inicio-embalagem">' + opcoesSelect("embalagem", "Todas as embalagens") + '</select></div></div>' +
       '<p class="legenda">Exemplo: Refrigerante + Lata. A contagem e a revisão vão considerar apenas esse grupo.</p>' +
-      '<button type="button" class="btn" id="btn-iniciar">Iniciar vistoria deste grupo</button>';
+      '<button type="button" class="btn" id="btn-iniciar">Iniciar contagem deste grupo</button>';
     document.getElementById("btn-iniciar").addEventListener("click", iniciarSessao);
     return;
   }
@@ -912,7 +942,7 @@ async function finalizarSessao() {
     mostrarToast(erro.message && erro.message.startsWith("Há perdas posteriores") ? erro.message : "Não foi possível finalizar. Revise a conexão e tente novamente; a vistoria continuará disponível.", "erro");
   } finally {
     botao.disabled = false;
-    botao.textContent = "Confirmar e aplicar saldos";
+    botao.textContent = "Aplicar esta etapa ao estoque";
   }
 }
 
