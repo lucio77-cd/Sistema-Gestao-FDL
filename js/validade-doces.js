@@ -9,7 +9,7 @@ import {
 
 iniciarNavegacao();
 
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 const form = $("form-doce");
 const lista = $("doces-lista");
 const seletorProduto = $("doce-produto");
@@ -71,9 +71,7 @@ function renderizarOpcoesProdutos() {
       return `<option value="${escapeHtml(p.id)}">${escapeHtml(rotulo)}</option>`;
     }).join("");
   if (produtos.some(p => p.id === atual)) seletorProduto.value = atual;
-  if (!produtos.length) {
-    seletorProduto.innerHTML = '<option value="">Nenhum produto ativo cadastrado</option>';
-  }
+  if (!produtos.length) seletorProduto.innerHTML = '<option value="">Nenhum produto ativo cadastrado</option>';
 }
 
 async function carregarRegistros() {
@@ -83,13 +81,16 @@ async function carregarRegistros() {
       collection(db, "docesValidade"),
       where("estabelecimentoId", "==", estabelecimentoAtual.id)
     ));
-    registros = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    registros.sort((a, b) => String(a.dataVencimento || "").localeCompare(String(b.dataVencimento || "")));
+    // Registros antigos da padaria permanecem no Firestore, mas não aparecem
+    // nem são editados na área da prateleira. Novas ofertas usam ofertasPadaria.
+    registros = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(r => r.tipoControle !== "padaria")
+      .sort((a, b) => String(a.dataVencimento || "").localeCompare(String(b.dataVencimento || "")));
     renderizar();
   } catch (erro) {
-    console.error("Falha ao carregar validade dos produtos:", erro);
-    lista.innerHTML = '<p class="mensagem-vazio">Não foi possível carregar os lotes. Verifique se as regras atualizadas do Firestore foram publicadas.</p>';
-    mostrarToast("Erro ao carregar a validade dos produtos.", "erro");
+    console.error("Falha ao carregar validade da prateleira:", erro);
+    lista.innerHTML = '<p class="mensagem-vazio">Não foi possível carregar os lotes. Verifique as permissões do Firestore.</p>';
+    mostrarToast("Erro ao carregar a validade da prateleira.", "erro");
   }
 }
 
@@ -105,8 +106,6 @@ function atualizarResumo() {
 function cartao(registro) {
   const status = statusDo(registro);
   const encerrado = registro.ativo === false;
-  const legadoPadaria = registro.tipoControle === "padaria";
-  const tipo = legadoPadaria ? "Registro antigo da padaria" : "Prateleira";
   const classe = encerrado ? "doce-card doce-card--encerrado" : "doce-card";
   const quantidade = Number(registro.quantidade) || 0;
   const produto = produtos.find(p => p.id === registro.produtoId);
@@ -114,11 +113,10 @@ function cartao(registro) {
   const acao = encerrado ? "Reabrir lote" : "Encerrar lote";
   return `<article class="${classe}" data-id="${escapeHtml(registro.id)}">
     <div class="doce-card-conteudo">
-      <div class="doce-card-titulo"><h3>${escapeHtml(registro.nome)}</h3><span class="selo">${tipo}</span>${encerrado ? '<span class="selo selo--sem-validade">Encerrado</span>' : seloHtml(status.status)}</div>
+      <div class="doce-card-titulo"><h3>${escapeHtml(registro.nome)}</h3><span class="selo">Prateleira</span>${encerrado ? '<span class="selo selo--sem-validade">Encerrado</span>' : seloHtml(status.status)}</div>
       ${detalhes ? `<p class="doce-card-obs">${escapeHtml(detalhes)}</p>` : ""}
       <div class="doce-card-dados">
         <span><strong>${quantidade}</strong> ${quantidade === 1 ? "unidade" : "unidades"}</span>
-        ${registro.dataProducao ? `<span>Produção: <strong>${dataPt(registro.dataProducao)}</strong></span>` : ""}
         <span>Vencimento: <strong>${dataPt(registro.dataVencimento)}</strong></span>
         <span>${escapeHtml(encerrado ? "Fora da venda" : formatarDiasRestantes(status.diasRestantes))}</span>
         ${registro.lote ? `<span>Lote: <strong>${escapeHtml(registro.lote)}</strong></span>` : ""}
@@ -126,7 +124,8 @@ function cartao(registro) {
       ${registro.observacao ? `<p class="doce-card-obs">${escapeHtml(registro.observacao)}</p>` : ""}
     </div>
     <div class="doce-card-acoes">
-      ${legadoPadaria ? '<span class="legenda">Registro preservado. Novas ofertas devem ser lançadas na aba Ofertas da Padaria.</span>' : '<button type="button" class="btn-texto" data-acao="editar">Editar</button><button type="button" class="btn-texto" data-acao="alternar">' + acao + '</button>'}
+      <button type="button" class="btn-texto" data-acao="editar">Editar</button>
+      <button type="button" class="btn-texto" data-acao="alternar">${acao}</button>
     </div>
   </article>`;
 }
@@ -140,7 +139,7 @@ function renderizar() {
     return true;
   });
   if (!filtrados.length) {
-    lista.innerHTML = '<div class="painel estado-vazio"><p>Nenhum lote neste filtro.</p><span class="legenda">Cadastre um produto na aba Produtos e depois registre seu lote aqui.</span></div>';
+    lista.innerHTML = '<div class="painel estado-vazio"><p>Nenhum lote de prateleira neste filtro.</p><span class="legenda">Cadastre um produto na aba Produtos e depois registre seu vencimento aqui.</span></div>';
     return;
   }
   lista.innerHTML = filtrados.map(cartao).join("");
@@ -149,11 +148,8 @@ function renderizar() {
 function limparFormulario() {
   form.reset();
   $("doce-quantidade").value = "1";
-  $("doce-tipo").value = "prateleira";
-  $("doce-producao").value = "";
-  $("campo-data-producao").hidden = true;
-  $("doce-producao").required = false;
   $("doce-lote").value = "";
+  $("doce-observacao").value = "";
   editandoId = null;
   $("doces-form-titulo").textContent = "Adicionar lote";
   $("doce-salvar").textContent = "Salvar lote";
@@ -163,12 +159,11 @@ function limparFormulario() {
 
 function iniciarEdicao(id) {
   const registro = registros.find(r => r.id === id);
-  if (!registro || registro.tipoControle === "padaria") return;
+  if (!registro) return;
   editandoId = id;
   renderizarOpcoesProdutos();
 
-  // Compatibilidade: registros antigos não tinham vínculo com o catálogo.
-  // Eles continuam editáveis e preservam o nome já salvo.
+  // Compatibilidade com lotes antigos que não tinham vínculo com o catálogo.
   if (registro.produtoId && produtos.some(p => p.id === registro.produtoId)) {
     seletorProduto.value = registro.produtoId;
   } else {
@@ -176,42 +171,32 @@ function iniciarEdicao(id) {
     seletorProduto.add(new Option(`${registro.nome} (registro anterior)`, legado, true, true));
   }
 
-  $("doce-tipo").value = registro.tipoControle || "prateleira";
-  $("doce-producao").value = registro.dataProducao || "";
-  $("campo-data-producao").hidden = $("doce-tipo").value !== "padaria";
-  $("doce-producao").required = $("doce-tipo").value === "padaria";
-  $("doce-tipo").value = registro.tipoControle || "prateleira";
-  $("doce-producao").value = registro.dataProducao || "";
-  $("campo-data-producao").hidden = $("doce-tipo").value !== "padaria";
   $("doce-quantidade").value = String(registro.quantidade ?? 1);
   $("doce-validade").value = registro.dataVencimento || "";
   $("doce-lote").value = registro.lote || "";
   $("doce-observacao").value = registro.observacao || "";
-  $("doces-form-titulo").textContent = "Editar lote";
+  $("doces-form-titulo").textContent = "Editar lote da prateleira";
   $("doce-salvar").textContent = "Salvar alterações";
   $("doce-cancelar").hidden = false;
   form.scrollIntoView({ behavior: "smooth", block: "center" });
   seletorProduto.focus({ preventScroll: true });
 }
 
-form.addEventListener("submit", async (evento) => {
+form.addEventListener("submit", async evento => {
   evento.preventDefault();
   if (salvando || !estabelecimentoAtual) return;
   const produtoId = seletorProduto.value;
   const quantidade = Number($("doce-quantidade").value);
   const dataVencimento = $("doce-validade").value;
-  const tipoControle = $("doce-tipo").value;
-  const dataProducao = $("doce-producao").value;
   const lote = $("doce-lote").value.trim();
   const observacao = $("doce-observacao").value.trim();
   const registroLegado = editandoId && produtoId === `__legado__${editandoId}`
     ? registros.find(r => r.id === editandoId)
     : null;
   const produto = produtos.find(p => p.id === produtoId);
+
   if ((!produto && !registroLegado) || !Number.isInteger(quantidade) || quantidade < 1 || quantidade > 1000000 ||
       !/^\d{4}-\d{2}-\d{2}$/.test(dataVencimento) ||
-      !["prateleira", "padaria"].includes(tipoControle) ||
-      (tipoControle === "padaria" && (!/^\d{4}-\d{2}-\d{2}$/.test(dataProducao) || dataProducao > dataVencimento)) ||
       lote.length > 60 || observacao.length > 240) {
     mostrarToast("Selecione um produto e confira quantidade, lote e validade.", "erro");
     return;
@@ -235,8 +220,8 @@ form.addEventListener("submit", async (evento) => {
     const dados = {
       ...dadosProduto,
       quantidade,
-      tipoControle,
-      dataProducao: tipoControle === "padaria" ? dataProducao : null,
+      tipoControle: "prateleira",
+      dataProducao: null,
       dataVencimento,
       lote,
       observacao,
@@ -244,7 +229,7 @@ form.addEventListener("submit", async (evento) => {
     };
     if (editandoId) {
       await updateDoc(doc(db, "docesValidade", editandoId), dados);
-      mostrarToast("Lote atualizado.");
+      mostrarToast("Lote da prateleira atualizado.");
     } else {
       await addDoc(collection(db, "docesValidade"), {
         ...dados,
@@ -252,12 +237,12 @@ form.addEventListener("submit", async (evento) => {
         ativo: true,
         criadoEm: serverTimestamp()
       });
-      mostrarToast("Lote registrado.");
+      mostrarToast("Validade da prateleira registrada.");
     }
     limparFormulario();
     await carregarRegistros();
   } catch (erro) {
-    console.error("Falha ao salvar validade do lote:", erro);
+    console.error("Falha ao salvar validade da prateleira:", erro);
     mostrarToast("Não foi possível salvar. Confira as permissões do Firestore.", "erro");
   } finally {
     salvando = false;
@@ -266,22 +251,15 @@ form.addEventListener("submit", async (evento) => {
 });
 
 $("doce-cancelar").addEventListener("click", limparFormulario);
-$("doce-tipo").addEventListener("change", () => {
-  const padaria = $("doce-tipo").value === "padaria";
-  $("campo-data-producao").hidden = !padaria;
-  $("doce-producao").required = padaria;
-});
-
-
 $("doces-filtro").addEventListener("change", renderizar);
 
-lista.addEventListener("click", async (evento) => {
+lista.addEventListener("click", async evento => {
   const botao = evento.target.closest("button[data-acao]");
   if (!botao) return;
-  const card = botao.closest("[data-id]");
-  const id = card?.dataset.id;
+  const id = botao.closest("[data-id]")?.dataset.id;
   const registro = registros.find(r => r.id === id);
   if (!registro) return;
+
   if (botao.dataset.acao === "editar") {
     iniciarEdicao(id);
     return;
@@ -293,7 +271,7 @@ lista.addEventListener("click", async (evento) => {
         ativo: registro.ativo === false,
         atualizadoEm: serverTimestamp()
       });
-      mostrarToast(registro.ativo === false ? "Lote reaberto para venda." : "Lote encerrado.");
+      mostrarToast(registro.ativo === false ? "Lote reaberto para acompanhamento." : "Lote encerrado.");
       await carregarRegistros();
     } catch (erro) {
       console.error("Falha ao atualizar situação do lote:", erro);
