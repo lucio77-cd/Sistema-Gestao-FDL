@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
-<title>Produtos — Controle de Bebidas</title>
+<title>Cadastro de produtos — Gestão FDL</title>
 <link rel="stylesheet" href="css/styles.css" />
 <meta name="theme-color" content="#171B20" />
 <link rel="stylesheet" href="css/theme-dark.css" id="theme-dark-stylesheet" media="not all" />
@@ -18,7 +18,7 @@
 
   <main>
     <h1>Produtos</h1>
-    <p class="legenda">Consulte e complete o cadastro dos produtos. Escolha o local principal e, se necessário, habilite também o outro local. O produto continua cadastrado uma única vez, com saldos separados por local.</p>
+    <p class="legenda">Mantenha uma lista simples dos produtos para identificar os lotes e acompanhar seus vencimentos. Preencha nome, categoria e detalhes que ajudem a reconhecer o item.</p>
 
     <section class="painel stock-resumo">
       <h2>Cadastro de produtos</h2>
@@ -31,12 +31,12 @@
 
     <section class="painel produtos-filtros">
       <label for="busca-produto">Buscar produto</label>
-      <input type="search" id="busca-produto" placeholder="Nome, marca, categoria, volume ou código de barras" autocomplete="off" />
+      <input type="search" id="busca-produto" placeholder="Nome, marca, categoria ou apresentação" autocomplete="off" />
       <label class="produtos-filtro-incompletos">
         <input type="checkbox" id="filtro-incompletos" />
         Mostrar somente produtos com informações faltando
       </label>
-      <p class="legenda">Abra um produto para revisar ou completar seus dados. Campos não preenchidos serão destacados.</p>
+      <p class="legenda">Abra um produto para editar suas informações. Preços, caixa e controle de estoque não fazem parte deste cadastro.</p>
     </section>
 
     <div id="lista-produtos">
