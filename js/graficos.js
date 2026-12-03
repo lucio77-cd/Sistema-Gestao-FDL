@@ -168,6 +168,7 @@ function iniciarHistoricoVistorias() {
   const filtroTipo = document.getElementById("filtro-historico-tipo");
   const filtroEmbalagem = document.getElementById("filtro-historico-embalagem");
   const filtroProduto = document.getElementById("filtro-historico-produto");
+  const filtroPeriodo = document.getElementById("filtro-historico-periodo");
 
   const tipos = [...new Set(produtosHistorico.map(p => String(p.categoria || "").trim()).filter(Boolean))]
     .sort((a,b) => a.localeCompare(b, "pt-BR"));
@@ -199,6 +200,7 @@ function iniciarHistoricoVistorias() {
   filtroTipo.addEventListener("change", atualizarProdutos);
   filtroEmbalagem.addEventListener("change", atualizarProdutos);
   filtroProduto.addEventListener("change", renderizarHistoricoVistorias);
+  filtroPeriodo.addEventListener("change", renderizarHistoricoVistorias);
   atualizarProdutos();
 }
 
@@ -233,6 +235,15 @@ function renderizarHistoricoVistorias() {
     .filter(c => c.data)
     .sort((a,b) => a.data - b.data);
 
+  const periodoSelecionado = document.getElementById("filtro-historico-periodo").value;
+  const diasPeriodo = periodoSelecionado === "all" ? 0 : Number(periodoSelecionado);
+  if (diasPeriodo > 0) {
+    const inicioPeriodo = new Date();
+    inicioPeriodo.setHours(0, 0, 0, 0);
+    inicioPeriodo.setDate(inicioPeriodo.getDate() - (diasPeriodo - 1));
+    historico.splice(0, historico.length, ...historico.filter(c => c.data >= inicioPeriodo));
+  }
+
   const produto = produtosHistorico.find(p => p.id === produtoId);
   const nome = produto
     ? [produto.nome, produto.marca, produto.variante, produto.embalagem, produto.volume].filter(Boolean).join(" · ")
@@ -242,7 +253,7 @@ function renderizarHistoricoVistorias() {
   if (!historico.length) {
     area.hidden = true;
     vazio.hidden = false;
-    vazio.textContent = "Nenhuma vistoria finalizada possui contagem registrada para este produto.";
+    vazio.textContent = "Nenhuma contagem encontrada para este produto no período selecionado.";
     return;
   }
 
