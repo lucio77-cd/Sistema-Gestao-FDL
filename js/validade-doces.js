@@ -104,7 +104,7 @@ function atualizarResumo() {
 
 function cartao(registro) {
   const status = statusDo(registro);
-  const encerrado = registro.ativo === false;
+  const encerrado = registro.ativo === false;\n  const tipo = registro.tipoControle === "padaria" ? "Padaria em oferta" : "Prateleira";
   const classe = encerrado ? "doce-card doce-card--encerrado" : "doce-card";
   const quantidade = Number(registro.quantidade) || 0;
   const produto = produtos.find(p => p.id === registro.produtoId);
@@ -112,11 +112,11 @@ function cartao(registro) {
   const acao = encerrado ? "Reabrir lote" : "Encerrar lote";
   return `<article class="${classe}" data-id="${escapeHtml(registro.id)}">
     <div class="doce-card-conteudo">
-      <div class="doce-card-titulo"><h3>${escapeHtml(registro.nome)}</h3>${encerrado ? '<span class="selo selo--sem-validade">Encerrado</span>' : seloHtml(status.status)}</div>
+      <div class="doce-card-titulo"><h3>${escapeHtml(registro.nome)}</h3><span class="selo">${tipo}</span>${encerrado ? '<span class="selo selo--sem-validade">Encerrado</span>' : seloHtml(status.status)}</div>
       ${detalhes ? `<p class="doce-card-obs">${escapeHtml(detalhes)}</p>` : ""}
       <div class="doce-card-dados">
         <span><strong>${quantidade}</strong> ${quantidade === 1 ? "unidade" : "unidades"}</span>
-        <span>Vencimento: <strong>${dataPt(registro.dataVencimento)}</strong></span>
+        ${registro.dataProducao ? `<span>Produção: <strong>${dataPt(registro.dataProducao)}</strong></span>` : ""}\n        <span>Vencimento: <strong>${dataPt(registro.dataVencimento)}</strong></span>
         <span>${escapeHtml(encerrado ? "Fora da venda" : formatarDiasRestantes(status.diasRestantes))}</span>
         ${registro.lote ? `<span>Lote: <strong>${escapeHtml(registro.lote)}</strong></span>` : ""}
       </div>
@@ -146,7 +146,7 @@ function renderizar() {
 
 function limparFormulario() {
   form.reset();
-  $("doce-quantidade").value = "1";
+  $("doce-quantidade").value = "1";\n  $("doce-tipo").value = "prateleira";\n  $("doce-producao").value = "";\n  $("campo-data-producao").hidden = true;
   $("doce-lote").value = "";
   editandoId = null;
   $("doces-form-titulo").textContent = "Adicionar lote";
@@ -170,7 +170,7 @@ function iniciarEdicao(id) {
     seletorProduto.add(new Option(`${registro.nome} (registro anterior)`, legado, true, true));
   }
 
-  $("doce-quantidade").value = String(registro.quantidade ?? 1);
+  $("doce-tipo").value = registro.tipoControle || "prateleira";\n  $("doce-producao").value = registro.dataProducao || "";\n  $("campo-data-producao").hidden = $("doce-tipo").value !== "padaria";\n  $("doce-quantidade").value = String(registro.quantidade ?? 1);
   $("doce-validade").value = registro.dataVencimento || "";
   $("doce-lote").value = registro.lote || "";
   $("doce-observacao").value = registro.observacao || "";
@@ -186,7 +186,7 @@ form.addEventListener("submit", async (evento) => {
   if (salvando || !estabelecimentoAtual) return;
   const produtoId = seletorProduto.value;
   const quantidade = Number($("doce-quantidade").value);
-  const dataVencimento = $("doce-validade").value;
+  const dataVencimento = $("doce-validade").value;\n  const tipoControle = $("doce-tipo").value;\n  const dataProducao = $("doce-producao").value;
   const lote = $("doce-lote").value.trim();
   const observacao = $("doce-observacao").value.trim();
   const registroLegado = editandoId && produtoId === `__legado__${editandoId}`
@@ -245,7 +245,7 @@ form.addEventListener("submit", async (evento) => {
   }
 });
 
-$("doce-cancelar").addEventListener("click", limparFormulario);
+$("doce-cancelar").addEventListener("click", limparFormulario);\n$("doce-tipo").addEventListener("change", () => {\n  const padaria = $("doce-tipo").value === "padaria";\n  $("campo-data-producao").hidden = !padaria;\n  $("doce-producao").required = padaria;\n});
 $("doces-filtro").addEventListener("change", renderizar);
 
 lista.addEventListener("click", async (evento) => {
