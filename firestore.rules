@@ -500,9 +500,9 @@ service cloud.firestore {
 
 
     // =========================================================
-    // =========================================================
     // OFERTAS DA PADARIA (HISTÓRICO POR LOTE)
     // Não movimenta estoque nem Caixa. A data da oferta é o vencimento.
+    // O histórico é preservado: exclusão não é permitida.
     // =========================================================
 
     function ofertaPadariaValida(data) {
