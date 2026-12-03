@@ -104,7 +104,8 @@ function atualizarResumo() {
 
 function cartao(registro) {
   const status = statusDo(registro);
-  const encerrado = registro.ativo === false;\n  const tipo = registro.tipoControle === "padaria" ? "Padaria em oferta" : "Prateleira";
+  const encerrado = registro.ativo === false;
+  const tipo = registro.tipoControle === "padaria" ? "Padaria em oferta" : "Prateleira";
   const classe = encerrado ? "doce-card doce-card--encerrado" : "doce-card";
   const quantidade = Number(registro.quantidade) || 0;
   const produto = produtos.find(p => p.id === registro.produtoId);
@@ -116,7 +117,8 @@ function cartao(registro) {
       ${detalhes ? `<p class="doce-card-obs">${escapeHtml(detalhes)}</p>` : ""}
       <div class="doce-card-dados">
         <span><strong>${quantidade}</strong> ${quantidade === 1 ? "unidade" : "unidades"}</span>
-        ${registro.dataProducao ? `<span>Produção: <strong>${dataPt(registro.dataProducao)}</strong></span>` : ""}\n        <span>Vencimento: <strong>${dataPt(registro.dataVencimento)}</strong></span>
+        ${registro.dataProducao ? `<span>Produção: <strong>${dataPt(registro.dataProducao)}</strong></span>` : ""}
+        <span>Vencimento: <strong>${dataPt(registro.dataVencimento)}</strong></span>
         <span>${escapeHtml(encerrado ? "Fora da venda" : formatarDiasRestantes(status.diasRestantes))}</span>
         ${registro.lote ? `<span>Lote: <strong>${escapeHtml(registro.lote)}</strong></span>` : ""}
       </div>
@@ -149,7 +151,10 @@ function limparFormulario() {
   $("doce-quantidade").value = "1";
   $("doce-tipo").value = "prateleira";
   $("doce-producao").value = "";
-  $("campo-data-producao").hidden = true;\n  $("doce-tipo").value = "prateleira";\n  $("doce-producao").value = "";\n  $("campo-data-producao").hidden = true;
+  $("campo-data-producao").hidden = true;
+  $("doce-tipo").value = "prateleira";
+  $("doce-producao").value = "";
+  $("campo-data-producao").hidden = true;
   $("doce-lote").value = "";
   editandoId = null;
   $("doces-form-titulo").textContent = "Adicionar lote";
@@ -173,7 +178,10 @@ function iniciarEdicao(id) {
     seletorProduto.add(new Option(`${registro.nome} (registro anterior)`, legado, true, true));
   }
 
-  $("doce-tipo").value = registro.tipoControle || "prateleira";\n  $("doce-producao").value = registro.dataProducao || "";\n  $("campo-data-producao").hidden = $("doce-tipo").value !== "padaria";\n  $("doce-tipo").value = registro.tipoControle || "prateleira";
+  $("doce-tipo").value = registro.tipoControle || "prateleira";
+  $("doce-producao").value = registro.dataProducao || "";
+  $("campo-data-producao").hidden = $("doce-tipo").value !== "padaria";
+  $("doce-tipo").value = registro.tipoControle || "prateleira";
   $("doce-producao").value = registro.dataProducao || "";
   $("campo-data-producao").hidden = $("doce-tipo").value !== "padaria";
   $("doce-quantidade").value = String(registro.quantidade ?? 1);
@@ -192,7 +200,9 @@ form.addEventListener("submit", async (evento) => {
   if (salvando || !estabelecimentoAtual) return;
   const produtoId = seletorProduto.value;
   const quantidade = Number($("doce-quantidade").value);
-  const dataVencimento = $("doce-validade").value;\n  const tipoControle = $("doce-tipo").value;\n  const dataProducao = $("doce-producao").value;
+  const dataVencimento = $("doce-validade").value;
+  const tipoControle = $("doce-tipo").value;
+  const dataProducao = $("doce-producao").value;
   const lote = $("doce-lote").value.trim();
   const observacao = $("doce-observacao").value.trim();
   const registroLegado = editandoId && produtoId === `__legado__${editandoId}`
@@ -200,7 +210,10 @@ form.addEventListener("submit", async (evento) => {
     : null;
   const produto = produtos.find(p => p.id === produtoId);
   if ((!produto && !registroLegado) || !Number.isInteger(quantidade) || quantidade < 1 || quantidade > 1000000 ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(dataVencimento) || lote.length > 60 || observacao.length > 240) {
+      !/^\d{4}-\d{2}-\d{2}$/.test(dataVencimento) ||
+      !["prateleira", "padaria"].includes(tipoControle) ||
+      (tipoControle === "padaria" && (!/^\d{4}-\d{2}-\d{2}$/.test(dataProducao) || dataProducao > dataVencimento)) ||
+      lote.length > 60 || observacao.length > 240) {
     mostrarToast("Selecione um produto e confira quantidade, lote e validade.", "erro");
     return;
   }
@@ -258,7 +271,17 @@ $("doce-tipo").addEventListener("change", () => {
   const padaria = $("doce-tipo").value === "padaria";
   $("campo-data-producao").hidden = !padaria;
   $("doce-producao").required = padaria;
-});\n$("doce-tipo").addEventListener("change", () => {\n  const padaria = $("doce-tipo").value === "padaria";\n  $("campo-data-producao").hidden = !padaria;\n  $("doce-producao").required = padaria;\n});
+});
+$("doce-tipo").addEventListener("change", () => {
+  const padaria = $("doce-tipo").value === "padaria";
+  $("campo-data-producao").hidden = !padaria;
+  $("doce-producao").required = padaria;
+});
+$("doce-tipo").addEventListener("change", () => {
+  const padaria = $("doce-tipo").value === "padaria";
+  $("campo-data-producao").hidden = !padaria;
+  $("doce-producao").required = padaria;
+});
 $("doces-filtro").addEventListener("change", renderizar);
 
 lista.addEventListener("click", async (evento) => {
