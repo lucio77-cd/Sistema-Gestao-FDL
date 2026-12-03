@@ -152,6 +152,7 @@ function limparFormulario() {
   $("doce-tipo").value = "prateleira";
   $("doce-producao").value = "";
   $("campo-data-producao").hidden = true;
+  $("doce-producao").required = false;
   $("doce-lote").value = "";
   editandoId = null;
   $("doces-form-titulo").textContent = "Adicionar lote";
@@ -178,6 +179,7 @@ function iniciarEdicao(id) {
   $("doce-tipo").value = registro.tipoControle || "prateleira";
   $("doce-producao").value = registro.dataProducao || "";
   $("campo-data-producao").hidden = $("doce-tipo").value !== "padaria";
+  $("doce-producao").required = $("doce-tipo").value === "padaria";
   $("doce-tipo").value = registro.tipoControle || "prateleira";
   $("doce-producao").value = registro.dataProducao || "";
   $("campo-data-producao").hidden = $("doce-tipo").value !== "padaria";
