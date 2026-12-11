@@ -293,6 +293,7 @@ async function carregarLotes() {
           <button type="button" class="btn-texto btn-acao-zero" data-acao="vencido">Vencido</button>
           <button type="button" class="btn-texto btn-acao-zero" data-acao="excluir">Excluir</button>
         </div>
+        <div class="lote-acao-resumo legenda" hidden></div>
       </div>
       <div class="stepper" data-lote-id="${escapeHtml(l.id)}">
         <button type="button" class="btn-menos" aria-label="Diminuir quantidade de ${escapeHtml(produto.nome)}">−</button>
@@ -305,6 +306,7 @@ async function carregarLotes() {
     const stepper = div.querySelector(".stepper");
     const input = stepper.querySelector("input");
     const areaAcaoZero = div.querySelector(".lote-acao-zero");
+    const resumoAcao = div.querySelector(".lote-acao-resumo");
 
     controlesQuantidade[l.id] = {
       input,
@@ -326,6 +328,27 @@ async function carregarLotes() {
       stepper.classList.toggle("alterado", alterou);
     }
 
+    // Texto que deixa claro, no próprio cartão, o que vai acontecer ao salvar:
+    // quantas unidades saem e quantas continuam no estoque.
+    function atualizarResumoAcao() {
+      const c = controlesQuantidade[l.id];
+      if (!c.acaoZero) {
+        resumoAcao.hidden = true;
+        resumoAcao.textContent = "";
+        return;
+      }
+      if (c.acaoZero === "excluir") {
+        resumoAcao.textContent = "Excluir: o lote inteiro será apagado, sem histórico.";
+      } else {
+        const rotulo = c.acaoZero === "vencido" ? "Vencido" : "Vendido";
+        const resto = c.valorOriginal - c.quantidadeParaAcao;
+        resumoAcao.textContent =
+          `${rotulo}: ${c.quantidadeParaAcao} un.` +
+          (resto > 0 ? ` · ${resto} continuam no estoque` : " · lote encerrado");
+      }
+      resumoAcao.hidden = false;
+    }
+
     // Mexer no stepper manualmente depois de escolher uma ação cancela a
     // escolha — evita salvar uma ação antiga com uma quantidade que o
     // usuário decidiu digitar por cima.
@@ -333,6 +356,7 @@ async function carregarLotes() {
       controlesQuantidade[l.id].acaoZero = null;
       controlesQuantidade[l.id].quantidadeParaAcao = null;
       areaAcaoZero.querySelectorAll(".btn-acao-zero").forEach((b) => b.classList.remove("selecionado"));
+      atualizarResumoAcao();
     }
 
     stepper.querySelector(".btn-menos").addEventListener("click", () => {
@@ -353,21 +377,23 @@ async function carregarLotes() {
 
     // "Vendido"/"Vencido"/"Excluir" funcionam na quantidade que estiver no campo NESTE
     // momento (não exigem zerar primeiro): guardamos essa quantidade e
-    // zeramos o campo, deixando visualmente claro que este lote vai sair do
-    // estoque ativo ao salvar.
+    // zeramos o campo. Só essa quantidade sai do estoque ativo; o que sobrar
+    // do lote continua cadastrado. Se o campo estiver em 0 (alguém zerou à
+    // mão), a ação vale para o lote inteiro.
     areaAcaoZero.querySelectorAll(".btn-acao-zero").forEach((btn) => {
       btn.addEventListener("click", () => {
         // Se uma ação já foi escolhida, o campo está em 0: trocar de ação
         // (ex.: Vendido → Vencido) mantém a quantidade guardada no primeiro clique.
         const quantidadeNoMomento = controlesQuantidade[l.id].acaoZero
           ? controlesQuantidade[l.id].quantidadeParaAcao
-          : Number(input.value);
+          : Math.min(Number(input.value) || controlesQuantidade[l.id].valorOriginal, controlesQuantidade[l.id].valorOriginal);
         controlesQuantidade[l.id].acaoZero = btn.dataset.acao;
         controlesQuantidade[l.id].quantidadeParaAcao = quantidadeNoMomento;
         input.value = 0;
 
         areaAcaoZero.querySelectorAll(".btn-acao-zero").forEach((b) => b.classList.remove("selecionado"));
         btn.classList.add("selecionado");
+        atualizarResumoAcao();
         atualizarClasseAlterado();
       });
     });
@@ -442,7 +468,34 @@ async function carregarSaidas(motivo) {
   });
 }
 
-// ---------- Salvar vistoria (escrita atômica + histórico) ----------
+// ---------- Salvar vistoria (escrita em grupos + histórico) ----------
+
+/**
+ * Decide, para um lote alterado, o que acontece ao salvar:
+ *  - excluir: apaga o lote inteiro, sem saída;
+ *  - vendido/vencido (botão): só a quantidade escolhida sai; o resto continua;
+ *  - diminuiu pelo stepper sem escolher motivo: a diferença vira saída "vendido"
+ *    (nunca some sem registro);
+ *  - aumentou ou ficou igual: só ajusta a quantidade.
+ */
+function planejarItem(c, quantidadeNova) {
+  if (c.acaoZero === "excluir") {
+    return { acao: "excluir", qtdAcao: c.valorOriginal, restante: 0, origem: "vistoria" };
+  }
+  if (c.acaoZero === "vendido" || c.acaoZero === "vencido") {
+    const qtdAcao = Math.min(c.quantidadeParaAcao, c.valorOriginal);
+    return { acao: c.acaoZero, qtdAcao, restante: c.valorOriginal - qtdAcao, origem: "vistoria" };
+  }
+  if (quantidadeNova < c.valorOriginal) {
+    return {
+      acao: "vendido",
+      qtdAcao: c.valorOriginal - quantidadeNova,
+      restante: quantidadeNova,
+      origem: "vistoria-ajuste",
+    };
+  }
+  return { acao: null, qtdAcao: 0, restante: quantidadeNova, origem: "vistoria" };
+}
 
 document.getElementById("btn-salvar-vistoria").addEventListener("click", async () => {
   const botao = document.getElementById("btn-salvar-vistoria");
@@ -490,17 +543,33 @@ document.getElementById("btn-salvar-vistoria").addEventListener("click", async (
     mostrarToast(`Quantidade inválida para ${quantidadeInvalida[1].produtoNome}. Use um inteiro maior ou igual a zero; ações de venda/vencimento exigem quantidade maior que zero.`, "erro");
     return;
   }
-  const writesEstimados = 2 + prontos.reduce((total, [, c]) =>
-    total + 1 + (["vendido", "vencido"].includes(c.acaoZero) ? 1 + (c.quantidadeParaAcao > 0 && produtosComEstoque.has(c.produtoId) ? 2 : 0) : 0), 0
+
+  const planos = prontos.map(([loteId, c, quantidadeNova]) => [loteId, c, quantidadeNova, planejarItem(c, quantidadeNova)]);
+
+  const writesEstimados = 2 + planos.reduce((total, [, c, , plano]) =>
+    total + 1 + (["vendido", "vencido"].includes(plano.acao) ? 1 + (produtosComEstoque.has(c.produtoId) ? 2 : 0) : 0), 0
   );
   if (writesEstimados > 450) {
     mostrarToast(`Esta vistoria exige ${writesEstimados} gravações e ultrapassa o limite seguro de 450 por operação. Salve em grupos menores de produtos.`, "erro");
     return;
   }
 
+  // Quantidade que diminuiu sem motivo escolhido: avisa que será registrada
+  // como venda, para quem perdeu por vencimento poder voltar e marcar "Vencido".
+  const reducoesSemMotivo = planos.filter(([, , , plano]) => plano.origem === "vistoria-ajuste");
+  if (reducoesSemMotivo.length > 0) {
+    const linhas = reducoesSemMotivo
+      .map(([, c, , plano]) => `• ${c.produtoNome}: −${plano.qtdAcao}`)
+      .join("\n");
+    const confirmouReducao = window.confirm(
+      `Estas quantidades diminuíram sem você escolher o motivo:\n\n${linhas}\n\nElas serão registradas como VENDIDO. Se algum item venceu, toque em Cancelar e use o botão "Vencido" no cartão dele.\n\nContinuar?`
+    );
+    if (!confirmouReducao) return;
+  }
+
   // "Excluir" apaga o lote sem deixar histórico (serve para cadastro errado,
   // duplicado etc.) — por isso pede confirmação antes de salvar.
-  const aExcluir = prontos.filter(([, c]) => c.acaoZero === "excluir").map(([, c]) => c.produtoNome);
+  const aExcluir = planos.filter(([, , , plano]) => plano.acao === "excluir").map(([, c]) => c.produtoNome);
   if (aExcluir.length > 0) {
     const confirmou = window.confirm(
       `Excluir sem deixar histórico: ${aExcluir.join(", ")}.\n\nIsso não aparece em Vendidos nem em Vencidos e não pode ser desfeito. Continuar?`
@@ -512,6 +581,12 @@ document.getElementById("btn-salvar-vistoria").addEventListener("click", async (
   const textoOriginal = botao.textContent;
   botao.textContent = "Salvando…";
 
+  // Quantos grupos de gravação já foram confirmados pelo Firestore. Se algo
+  // falhar depois do primeiro, parte da vistoria já foi salva e a lista
+  // precisa ser recarregada antes de tentar de novo (senão as saídas dos
+  // lotes já gravados seriam registradas duas vezes).
+  let gruposConfirmados = 0;
+
   try {
     // Recarrega os saldos imediatamente antes da operação. A regra do
     // Firestore também valida o saldo final para impedir valores negativos
@@ -519,12 +594,12 @@ document.getElementById("btn-salvar-vistoria").addEventListener("click", async (
     await carregarProdutosComEstoque();
 
     const saidasPorProdutoLocal = new Map();
-    prontos.forEach(([, c]) => {
-      if (!["vendido", "vencido"].includes(c.acaoZero)) return;
+    planos.forEach(([, c, , plano]) => {
+      if (!["vendido", "vencido"].includes(plano.acao)) return;
       if (!produtosComEstoque.has(c.produtoId)) return;
       const campo = campoEstoqueDoLocal(c.local);
       const chave = c.produtoId + "|" + campo;
-      saidasPorProdutoLocal.set(chave, (saidasPorProdutoLocal.get(chave) || 0) + Number(c.quantidadeParaAcao || 0));
+      saidasPorProdutoLocal.set(chave, (saidasPorProdutoLocal.get(chave) || 0) + plano.qtdAcao);
     });
 
     // O saldo consolidado (estoque) e os lotes podem divergir depois de uma
@@ -547,20 +622,17 @@ document.getElementById("btn-salvar-vistoria").addEventListener("click", async (
     let produtosNoLote = new Set();
     const itensHistorico = [];
 
-    for (const [loteId, c, quantidadeNova] of prontos) {
+    for (const [loteId, c, quantidadeNova, plano] of planos) {
       if (!produtosNoLote.has(c.produtoId) && produtosNoLote.size >= MAX_PRODUTOS_POR_LOTE) {
         await batch.commit();
+        gruposConfirmados++;
         batch = writeBatch(db);
         produtosNoLote = new Set();
       }
       produtosNoLote.add(c.produtoId);
       const loteRef = doc(db, "lotes", loteId);
-      // A quantidade da ação é a que estava no campo NO MOMENTO do clique no
-      // botão — não a quantidade original do banco — pra não perder o caso de
-      // alguém ajustar um pouco pelo stepper e só depois decidir a ação.
-      const quantidadeDaAcao = c.quantidadeParaAcao ?? c.valorOriginal;
 
-      if (c.acaoZero === "excluir") {
+      if (plano.acao === "excluir") {
         // Exclusão lógica: preserva o documento e evita depender de delete
         // físico, que é deliberadamente bloqueado pelas regras do Firestore.
         batch.update(loteRef, {
@@ -569,36 +641,42 @@ document.getElementById("btn-salvar-vistoria").addEventListener("click", async (
           motivoEncerramento: "excluido",
           encerradoEm: serverTimestamp(),
         });
-      } else if (c.acaoZero === "vendido" || c.acaoZero === "vencido") {
-        // Encerra o lote sem apagar sua trilha histórica.
-        batch.update(loteRef, {
-          quantidade: 0,
-          encerrado: true,
-          motivoEncerramento: c.acaoZero,
-          encerradoEm: serverTimestamp(),
-        });
+      } else if (plano.acao === "vendido" || plano.acao === "vencido") {
+        if (plano.restante > 0) {
+          // Baixa parcial: só a quantidade da ação sai; o restante do lote
+          // continua ativo (antes o lote inteiro era encerrado).
+          batch.update(loteRef, { quantidade: plano.restante });
+        } else {
+          // Encerra o lote sem apagar sua trilha histórica.
+          batch.update(loteRef, {
+            quantidade: 0,
+            encerrado: true,
+            motivoEncerramento: plano.acao,
+            encerradoEm: serverTimestamp(),
+          });
+        }
         const refSaida = doc(collection(db, "saidas"));
         batch.set(refSaida, {
           estabelecimentoId: estabelecimentoAtual.id,
           produtoId: c.produtoId,
           produtoNome: c.produtoNome,
-          motivo: c.acaoZero,
-          quantidade: quantidadeDaAcao,
+          motivo: plano.acao,
+          quantidade: plano.qtdAcao,
           precoCusto: c.precoCusto,
-          valor: quantidadeDaAcao * c.precoCusto,
+          valor: plano.qtdAcao * c.precoCusto,
           local: c.local,
           dataVencimentoOriginal: c.dataVencimento ?? null,
-          origem: "vistoria",
+          origem: plano.origem,
           registradoEm: serverTimestamp(),
         });
 
         // Saídas manuais também atualizam o saldo consolidado quando ele
         // existe. O Caixa usa o mesmo livro de movimentos para vendas.
-        if (quantidadeDaAcao > 0 && produtosComEstoque.has(c.produtoId)) {
+        if (plano.qtdAcao > 0 && produtosComEstoque.has(c.produtoId)) {
           const campo = campoEstoqueDoLocal(c.local);
           const chaveSaldo = c.produtoId + "|" + campo;
           const disponivel = saldoRestante.get(chaveSaldo) || 0;
-          const baixaEstoque = Math.min(quantidadeDaAcao, disponivel);
+          const baixaEstoque = Math.min(plano.qtdAcao, disponivel);
           saldoRestante.set(chaveSaldo, disponivel - baixaEstoque);
           if (baixaEstoque > 0) {
             batch.set(
@@ -611,7 +689,7 @@ document.getElementById("btn-salvar-vistoria").addEventListener("click", async (
               produtoId: c.produtoId,
               produtoNome: c.produtoNome,
               local: campo,
-              tipo: c.acaoZero === "vencido" ? "vencido" : "venda",
+              tipo: plano.acao === "vencido" ? "vencido" : "venda",
               delta: -baixaEstoque,
               origem: "vistoria",
               registradoEm: serverTimestamp(),
@@ -626,8 +704,9 @@ document.getElementById("btn-salvar-vistoria").addEventListener("click", async (
         loteId,
         produtoId: c.produtoId,
         quantidadeAnterior: c.valorOriginal,
-        quantidadeNova,
-        acao: c.acaoZero || "ajuste",
+        quantidadeNova: plano.restante,
+        quantidadeAcao: plano.qtdAcao,
+        acao: plano.acao || "ajuste",
       });
     }
 
@@ -643,13 +722,26 @@ document.getElementById("btn-salvar-vistoria").addEventListener("click", async (
     });
 
     await batch.commit();
+    gruposConfirmados++;
 
     mostrarToast("Vistoria salva com sucesso.", "ok");
 
     await carregarLotes();
   } catch (erro) {
     console.error(erro);
-    mostrarToast(erro.message || "Não salvou — verifique a conexão e tente de novo.", "erro");
+    if (gruposConfirmados > 0) {
+      // Parte já foi gravada: recarrega a lista para refletir o que existe
+      // de verdade e evitar saídas duplicadas ao tentar de novo.
+      try {
+        await carregarProdutosComEstoque();
+        await carregarLotes();
+      } catch (erroRecarga) {
+        console.error("Não foi possível recarregar após falha parcial:", erroRecarga);
+      }
+      mostrarToast("A vistoria foi salva só em parte. A lista foi recarregada: confira o que ainda falta e salve de novo.", "erro");
+    } else {
+      mostrarToast(erro.message || "Não salvou — verifique a conexão e tente de novo.", "erro");
+    }
   } finally {
     botao.disabled = false;
     botao.textContent = textoOriginal;
@@ -710,6 +802,15 @@ document.getElementById("form-novo-lote").addEventListener("submit", async (e) =
     return;
   }
 
+  // Quantidade 0 (ou vazia) criaria um lote que some da lista na hora,
+  // porque lote sem quantidade não conta como estoque ativo.
+  const quantidade = Number(document.getElementById("quantidade").value);
+  if (!Number.isInteger(quantidade) || quantidade < 1) {
+    erro.textContent = "Informe a quantidade (número inteiro, mínimo 1).";
+    erro.hidden = false;
+    return;
+  }
+
   try {
     await addDoc(collection(db, "lotes"), {
       estabelecimentoId: estabelecimentoAtual.id,
@@ -717,7 +818,7 @@ document.getElementById("form-novo-lote").addEventListener("submit", async (e) =
       produtoNome: produto.nome,
       precoCusto: produto.precoCusto ?? 0,
       diasAlerta: produto.diasAlerta ?? null,
-      quantidade: Number(document.getElementById("quantidade").value),
+      quantidade,
       local: document.getElementById("local").value,
       dataVencimento: document.getElementById("vencimento").value || null,
       promocaoAtiva: false,

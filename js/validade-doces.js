@@ -2,9 +2,9 @@ import { db } from "./firebase-config.js";
 import { protegerPagina } from "./auth-guard.js";
 import { iniciarNavegacao } from "./nav.js";
 import { mostrarToast } from "./toast.js";
-import { calcularStatus, formatarDiasRestantes, seloHtml, escapeHtml } from "./status.js";
+import { calcularStatus, formatarDiasRestantes, seloHtml, escapeHtml, diasAlertaDoLote } from "./status.js";
 import {
-  collection, query, where, getDocs, addDoc, doc, updateDoc, serverTimestamp
+  collection, query, where, getDocs, addDoc, doc, updateDoc, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 iniciarNavegacao();
@@ -23,6 +23,9 @@ protegerPagina(async ({ estabelecimento }) => {
   estabelecimentoAtual = estabelecimento;
   $("nome-estabelecimento").textContent = estabelecimento.nome;
   await Promise.all([carregarProdutos(), carregarRegistros()]);
+  // Os produtos podem terminar de carregar depois dos lotes; redesenha para
+  // que a antecedência de alerta de cada produto seja respeitada.
+  if (registros.length) renderizar();
 });
 
 function dataPt(data) {
@@ -35,8 +38,13 @@ function diasAlerta() {
   return Number(estabelecimentoAtual?.diasAlertaPadrao ?? 3);
 }
 
+// Mesma ordem das demais telas: alerta do lote, depois do produto, depois o
+// padrão do estabelecimento — assim o mesmo produto não aparece "atenção"
+// numa tela e "normal" em outra.
 function statusDo(registro) {
-  return calcularStatus(registro.dataVencimento, diasAlerta(), false);
+  const produto = produtos.find(p => p.id === registro.produtoId);
+  const dias = diasAlertaDoLote(registro, produto, diasAlerta());
+  return calcularStatus(registro.dataVencimento, Number(dias), false);
 }
 
 function descricaoProduto(produto) {
@@ -110,7 +118,12 @@ function cartao(registro) {
   const quantidade = Number(registro.quantidade) || 0;
   const produto = produtos.find(p => p.id === registro.produtoId);
   const detalhes = produto ? descricaoProduto(produto) : [registro.marca, registro.variante, registro.embalagem, registro.volume].filter(Boolean).join(" · ");
-  const acao = encerrado ? "Reabrir lote" : "Encerrar lote";
+  // Dar baixa sempre exige o motivo: vendido ou vencido. Assim a perda por
+  // vencimento da prateleira entra em Perdas, como a das bebidas.
+  const botoesBaixa = encerrado
+    ? '<button type="button" class="btn-texto" data-acao="reabrir">Reabrir lote</button>'
+    : '<button type="button" class="btn-texto" data-acao="vendido">Vendido</button>' +
+      '<button type="button" class="btn-texto" data-acao="vencido">Vencido</button>';
   return `<article class="${classe}" data-id="${escapeHtml(registro.id)}">
     <div class="doce-card-conteudo">
       <div class="doce-card-titulo"><h3>${escapeHtml(registro.nome)}</h3><span class="selo">Prateleira</span>${encerrado ? '<span class="selo selo--sem-validade">Encerrado</span>' : seloHtml(status.status)}</div>
@@ -125,7 +138,7 @@ function cartao(registro) {
     </div>
     <div class="doce-card-acoes">
       <button type="button" class="btn-texto" data-acao="editar">Editar</button>
-      <button type="button" class="btn-texto" data-acao="alternar">${acao}</button>
+      ${botoesBaixa}
     </div>
   </article>`;
 }
@@ -253,6 +266,69 @@ form.addEventListener("submit", async evento => {
 $("doce-cancelar").addEventListener("click", limparFormulario);
 $("doces-filtro").addEventListener("change", renderizar);
 
+/**
+ * Dá baixa em um lote da prateleira informando o motivo (vendido ou vencido).
+ * Grava a saída em "saidas" — é o que faz a perda por vencimento aparecer em
+ * Perdas e no total de vencidos. Se só parte das unidades saiu, o lote
+ * continua ativo com o restante.
+ */
+async function darBaixa(registro, motivo, botao) {
+  const produto = produtos.find(p => p.id === registro.produtoId);
+  if (!registro.produtoId || !produto) {
+    mostrarToast("Este lote antigo não está ligado a um produto cadastrado. Use Editar, escolha o produto, salve e depois dê a baixa.", "erro");
+    return;
+  }
+
+  const total = Number(registro.quantidade) || 0;
+  const verbo = motivo === "vencido" ? "venceram" : "foram vendidas";
+  const resposta = window.prompt(`Quantas unidades ${verbo}? (o lote tem ${total})`, String(total));
+  if (resposta === null) return;
+
+  const quantidade = Number(String(resposta).trim().replace(",", "."));
+  if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > total) {
+    mostrarToast(`Informe um número inteiro entre 1 e ${total}.`, "erro");
+    return;
+  }
+
+  const custo = Number(produto.precoCusto) || 0;
+  const restante = total - quantidade;
+  botao.disabled = true;
+  try {
+    const lote = writeBatch(db);
+    lote.set(doc(collection(db, "saidas")), {
+      estabelecimentoId: estabelecimentoAtual.id,
+      produtoId: produto.id,
+      produtoNome: registro.nome,
+      motivo,
+      quantidade,
+      precoCusto: custo,
+      valor: quantidade * custo,
+      local: "Prateleira",
+      dataVencimentoOriginal: registro.dataVencimento || null,
+      origem: "validade-doces",
+      registradoEm: serverTimestamp()
+    });
+    lote.update(
+      doc(db, "docesValidade", registro.id),
+      restante > 0
+        ? { quantidade: restante, atualizadoEm: serverTimestamp() }
+        : { ativo: false, atualizadoEm: serverTimestamp() }
+    );
+    await lote.commit();
+
+    const aviso = custo === 0 && motivo === "vencido" ? " Atenção: o produto está sem preço de custo, então o valor da perda ficou R$ 0,00." : "";
+    mostrarToast(
+      (motivo === "vencido" ? "Perda registrada." : "Venda registrada.") +
+      (restante > 0 ? ` Restam ${restante} no lote.` : " Lote encerrado.") + aviso
+    );
+    await carregarRegistros();
+  } catch (erro) {
+    console.error("Falha ao dar baixa no lote da prateleira:", erro);
+    mostrarToast("Não foi possível registrar a baixa. Confira as permissões do Firestore.", "erro");
+    botao.disabled = false;
+  }
+}
+
 lista.addEventListener("click", async evento => {
   const botao = evento.target.closest("button[data-acao]");
   if (!botao) return;
@@ -260,22 +336,32 @@ lista.addEventListener("click", async evento => {
   const registro = registros.find(r => r.id === id);
   if (!registro) return;
 
-  if (botao.dataset.acao === "editar") {
+  const acao = botao.dataset.acao;
+
+  if (acao === "editar") {
     iniciarEdicao(id);
     return;
   }
-  if (botao.dataset.acao === "alternar") {
+
+  if (acao === "vendido" || acao === "vencido") {
+    await darBaixa(registro, acao, botao);
+    return;
+  }
+
+  if (acao === "reabrir") {
+    const confirmou = window.confirm("Reabrir não desfaz a venda ou a perda já registrada para este lote. Reabrir só se o lote foi encerrado por engano. Continuar?");
+    if (!confirmou) return;
     botao.disabled = true;
     try {
       await updateDoc(doc(db, "docesValidade", id), {
-        ativo: registro.ativo === false,
+        ativo: true,
         atualizadoEm: serverTimestamp()
       });
-      mostrarToast(registro.ativo === false ? "Lote reaberto para acompanhamento." : "Lote encerrado.");
+      mostrarToast("Lote reaberto para acompanhamento.");
       await carregarRegistros();
     } catch (erro) {
-      console.error("Falha ao atualizar situação do lote:", erro);
-      mostrarToast("Não foi possível atualizar a situação.", "erro");
+      console.error("Falha ao reabrir o lote:", erro);
+      mostrarToast("Não foi possível reabrir o lote.", "erro");
       botao.disabled = false;
     }
   }

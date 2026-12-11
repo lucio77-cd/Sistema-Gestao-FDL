@@ -55,7 +55,7 @@
     </div>
 
     <section id="secao-atualizar">
-      <p class="legenda">Confira a geladeira/estoque e ajuste as quantidades. "Vendido" e "Vencido" guardam o histórico; "Excluir" apaga o lote sem histórico (use para cadastro errado). Funcionam na quantidade atual — não precisa zerar antes.</p>
+      <p class="legenda">Confira a geladeira/estoque e ajuste as quantidades. "Vendido" e "Vencido" dão baixa na quantidade que está no campo e guardam o histórico — o que sobrar do lote continua no estoque (o cartão mostra quantas unidades saem e quantas ficam). Se você só diminuir a quantidade sem escolher nada, a diferença é registrada como vendida. "Excluir" apaga o lote inteiro sem histórico (use para cadastro errado).</p>
 
       <div class="barra-ordenacao">
         <label for="ordenar-por">Ordenar por</label>
@@ -134,7 +134,7 @@
           <div class="linha-form">
             <div>
               <label for="quantidade">Quantidade</label>
-              <input type="number" id="quantidade" min="0" required />
+              <input type="number" id="quantidade" min="1" step="1" inputmode="numeric" required />
             </div>
             <div>
               <label for="local">Local</label>
