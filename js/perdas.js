@@ -54,32 +54,65 @@ async function carregar(estabelecimentoId) {
       return dataB - dataA;
     });
 
-  const total = perdas.reduce((soma, p) => soma + (Number(p.valor) || (Number(p.quantidade) || 0) * (Number(p.precoCusto) || 0)), 0);
-  document.getElementById("total-perdido").textContent = formatarMoeda(total);
+  // Filtro de período: o total do histórico inteiro não diz se as perdas estão
+  // melhorando; por padrão mostra o mês corrente.
+  const seletor = document.createElement("div");
+  seletor.className = "barra-ordenacao";
+  seletor.innerHTML =
+    '<label for="perdas-periodo">Período</label>' +
+    '<select id="perdas-periodo">' +
+    '<option value="mes">Este mês</option>' +
+    '<option value="30">Últimos 30 dias</option>' +
+    '<option value="tudo">Todo o histórico</option>' +
+    '</select>';
+  container.parentElement.insertBefore(seletor, container);
 
-  container.innerHTML = "";
-
-  if (perdas.length === 0) {
-    container.innerHTML = '<p class="mensagem-vazio">Nenhuma perda registrada ainda.</p>';
-    return;
+  function dentroDoPeriodo(p, periodo) {
+    if (periodo === "tudo") return true;
+    const data = p.registradoEm?.toDate ? p.registradoEm.toDate() : null;
+    if (!data) return false;
+    const agora = new Date();
+    const inicio = periodo === "mes"
+      ? new Date(agora.getFullYear(), agora.getMonth(), 1)
+      : new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - 29);
+    return data >= inicio;
   }
 
-  perdas.forEach((p) => {
-    const data = p.registradoEm?.toDate ? p.registradoEm.toDate() : null;
-    const dataTexto = data ? data.toLocaleDateString("pt-BR") : "—";
+  function renderizar() {
+    const periodo = document.getElementById("perdas-periodo").value;
+    const visiveis = perdas.filter((p) => dentroDoPeriodo(p, periodo));
 
-    const div = document.createElement("div");
-    div.className = "lote lote--vencido";
-    div.innerHTML = `
-      <div class="lote-info">
-        <div class="lote-produto">${escapeHtml(p.produtoNome)}</div>
-        <div class="lote-meta">${escapeHtml(p.local || "—")} · ${Number(p.quantidade) || 0} un. · vencia em ${escapeHtml(formatarData(p.dataVencimentoOriginal))}</div>
-      </div>
-      <div class="lote-dados">
-        <div class="lote-dias lote-dias--vencido">${formatarValorOuAviso(p.quantidade, p.precoCusto)}</div>
-        <div class="lote-valor">registrado em ${dataTexto}</div>
-      </div>
-    `;
-    container.appendChild(div);
-  });
+    const total = visiveis.reduce((soma, p) => soma + (Number(p.valor) || (Number(p.quantidade) || 0) * (Number(p.precoCusto) || 0)), 0);
+    document.getElementById("total-perdido").textContent = formatarMoeda(total);
+
+    container.innerHTML = "";
+
+    if (visiveis.length === 0) {
+      container.innerHTML = '<p class="mensagem-vazio">Nenhuma perda registrada neste período.</p>';
+      return;
+    }
+
+    visiveis.forEach((p) => {
+      const data = p.registradoEm?.toDate ? p.registradoEm.toDate() : null;
+      const dataTexto = data ? data.toLocaleDateString("pt-BR") : "—";
+      const validade = p.dataVencimentoOriginal ? `vencia em ${escapeHtml(formatarData(p.dataVencimentoOriginal))}` : "sem validade cadastrada";
+
+      const div = document.createElement("div");
+      div.className = "lote lote--vencido";
+      div.innerHTML = `
+        <div class="lote-info">
+          <div class="lote-produto">${escapeHtml(p.produtoNome)}</div>
+          <div class="lote-meta">${escapeHtml(p.local || "—")} · ${Number(p.quantidade) || 0} un. · ${validade}</div>
+        </div>
+        <div class="lote-dados">
+          <div class="lote-dias lote-dias--vencido">${formatarValorOuAviso(p.quantidade, p.precoCusto)}</div>
+          <div class="lote-valor">registrado em ${dataTexto}</div>
+        </div>
+      `;
+      container.appendChild(div);
+    });
+  }
+
+  document.getElementById("perdas-periodo").addEventListener("change", renderizar);
+  renderizar();
 }

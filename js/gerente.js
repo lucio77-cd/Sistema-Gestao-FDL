@@ -37,6 +37,7 @@ let estoqueCarregado = false;
 let todosLotes = []; // TODOS os lotes ativos (para calcular os que precisam de atenção)
 let lotesUrgentes = []; // só os que precisam de atenção, para a aba Vencimentos
 let graficoAtual = null;
+let diasAlertaPadraoAtual = 3;
 const filtroPeriodo = document.getElementById("filtro-periodo");
 const filtroEstoqueLocal = document.getElementById("filtro-estoque-local");
 
@@ -69,6 +70,7 @@ protegerPagina(async ({ estabelecimento }) => {
     renderizarAtualizacao(estabelecimento.ultimaVistoria);
 
     const diasAlertaPadrao = estabelecimento.diasAlertaPadrao ?? 3;
+    diasAlertaPadraoAtual = diasAlertaPadrao;
 
     const [lotesSnap, estoqueSnap] = await Promise.all([
       getDocs(query(collection(db, "lotes"), where("estabelecimentoId", "==", estabelecimento.id))),
@@ -103,12 +105,10 @@ protegerPagina(async ({ estabelecimento }) => {
       const dados = d.data();
       const diasAlerta = diasAlertaDoLote(dados, null, diasAlertaPadrao);
       const { diasRestantes, status } = calcularStatus(dados.dataVencimento, diasAlerta, dados.promocaoAtiva);
-      return { id: d.id, ...dados, produtoNome: dados.produtoNome || "Produto", diasRestantes, status };
+      return { id: d.id, ...dados, produtoNome: dados.produtoNome || "Produto", diasRestantes, status, diasAlertaEfetivo: diasAlerta };
     });
 
-    lotesUrgentes = todosLotes
-      .filter((l) => l.status !== "normal" && l.status !== "sem-validade")
-      .sort((a, b) => a.diasRestantes - b.diasRestantes);
+    lotesUrgentes = calcularUrgentes();
 
     renderizarResumo(lotesUrgentes);
     renderizarLista(lotesUrgentes);
@@ -123,6 +123,30 @@ protegerPagina(async ({ estabelecimento }) => {
     mostrarErro("Não foi possível carregar os dados agora. Verifique as regras do Firestore e tente novamente.");
   }
 });
+
+function calcularUrgentes() {
+  return todosLotes
+    .filter((l) => l.status !== "normal" && l.status !== "sem-validade")
+    .sort((a, b) => a.diasRestantes - b.diasRestantes);
+}
+
+// Depois de mudar uma promoção, recalcula o status do lote e redesenha o
+// resumo, a lista e o gráfico — sem isso a tela continuava mostrando o
+// estado antigo até recarregar.
+function atualizarLoteLocal(id, campos) {
+  const lote = todosLotes.find((l) => l.id === id);
+  if (!lote) return;
+  Object.assign(lote, campos);
+  const { diasRestantes, status } = calcularStatus(lote.dataVencimento, lote.diasAlertaEfetivo ?? diasAlertaPadraoAtual, lote.promocaoAtiva);
+  lote.diasRestantes = diasRestantes;
+  lote.status = status;
+
+  lotesUrgentes = calcularUrgentes();
+  renderizarResumo(lotesUrgentes);
+  renderizarLista(lotesUrgentes);
+  document.getElementById("bloco-grafico").hidden = lotesUrgentes.length === 0;
+  if (lotesUrgentes.length > 0) renderizarGrafico();
+}
 
 // Uma barra por lote, nome do produto ao lado, comprimento = quantidade.
 function renderizarGrafico() {
@@ -232,6 +256,7 @@ function renderizarLista(lotes) {
           <label>Valor de venda (R$)</label>
           <input type="number" step="0.01" min="0" class="input-preco-venda" value="${l.precoPromocional != null && Number.isFinite(Number(l.precoPromocional)) ? Number(l.precoPromocional) : ""}" placeholder="Ex: 3.50" />
           <button type="button" class="btn btn-secundario btn-salvar-preco" data-id="${escapeHtml(l.id)}">Salvar</button>
+          ${l.promocaoAtiva ? `<button type="button" class="btn btn-secundario btn-tirar-promo" data-id="${escapeHtml(l.id)}">Tirar promoção</button>` : ""}
         </div>
       </div>
       <div class="lote-dados">
@@ -241,13 +266,31 @@ function renderizarLista(lotes) {
     container.appendChild(div);
   });
 
+  container.querySelectorAll(".btn-tirar-promo").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        await updateDoc(doc(db, "lotes", btn.dataset.id), {
+          precoPromocional: null,
+          promocaoAtiva: false,
+        });
+        mostrarToast("Promoção removida.", "ok");
+        atualizarLoteLocal(btn.dataset.id, { precoPromocional: null, promocaoAtiva: false });
+      } catch (erro) {
+        console.error(erro);
+        mostrarToast("Não foi possível remover. Tente novamente.", "erro");
+        btn.disabled = false;
+      }
+    });
+  });
+
   container.querySelectorAll(".btn-salvar-preco").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const linha = btn.closest(".lote-preco-venda");
       const input = linha.querySelector(".input-preco-venda");
       const valor = Number(input.value);
 
-      if (!input.value || valor < 0) {
+      if (!(valor > 0)) {
         mostrarToast("Informe um valor válido.", "erro");
         return;
       }
@@ -262,6 +305,7 @@ function renderizarLista(lotes) {
           promocaoAtiva: true,
         });
         mostrarToast("Valor de venda salvo.", "ok");
+        atualizarLoteLocal(btn.dataset.id, { precoPromocional: valor, promocaoAtiva: true });
       } catch (erro) {
         console.error(erro);
         mostrarToast("Não foi possível salvar. Tente novamente.", "erro");

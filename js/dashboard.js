@@ -1,7 +1,7 @@
 import { db } from "./firebase-config.js";
 import { protegerPagina } from "./auth-guard.js";
 import { iniciarNavegacao } from "./nav.js";
-import { calcularStatus, formatarDiasRestantes, seloHtml, escapeHtml } from "./status.js";
+import { calcularStatus, formatarDiasRestantes, seloHtml, escapeHtml, loteAtivo, diasAlertaDoLote } from "./status.js";
 import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 iniciarNavegacao();
@@ -11,29 +11,36 @@ const dataPt = value => value ? value.split("-").reverse().join("/") : "Sem data
 protegerPagina(async ({ estabelecimento }) => {
   try {
     $("nome-estabelecimento").textContent = estabelecimento.nome;
-    const [bebidasSnap, prateleiraSnap] = await Promise.all([
+    const [bebidasSnap, prateleiraSnap, produtosSnap] = await Promise.all([
       getDocs(query(collection(db, "lotes"), where("estabelecimentoId", "==", estabelecimento.id))),
-      getDocs(query(collection(db, "docesValidade"), where("estabelecimentoId", "==", estabelecimento.id)))
+      getDocs(query(collection(db, "docesValidade"), where("estabelecimentoId", "==", estabelecimento.id))),
+      // Só para respeitar a antecedência de alerta de cada produto; se falhar, usa o padrão.
+      getDocs(query(collection(db, "produtos"), where("estabelecimentoId", "==", estabelecimento.id))).catch(() => null)
     ]);
+    const produtosPorId = new Map((produtosSnap ? produtosSnap.docs : []).map(d => [d.id, d.data()]));
     const padrao = Number(estabelecimento.diasAlertaPadrao ?? 3);
     const itens = [];
-    bebidasSnap.docs.filter(d => !d.data().encerrado && Number(d.data().quantidade) > 0).forEach(d => {
+    // Mesmas regras das demais telas (Promoções, Gerente): só lote ativo, alerta do
+    // lote/produto/padrão e promoção ligada mudam o status.
+    bebidasSnap.docs.filter(d => loteAtivo(d.data())).forEach(d => {
       const x = d.data();
       if (!x.dataVencimento) return;
-      const s = calcularStatus(x.dataVencimento, Number(x.diasAlerta ?? padrao), false);
+      const dias = diasAlertaDoLote(x, produtosPorId.get(x.produtoId), padrao);
+      const s = calcularStatus(x.dataVencimento, Number(dias), x.promocaoAtiva);
       itens.push({ id: d.id, nome: x.produtoNome || "Bebida", tipo: "Bebida", quantidade: x.quantidade, data: x.dataVencimento, local: x.local, status: s.status, dias: s.diasRestantes, url: "bebidas.html" });
     });
     prateleiraSnap.docs.map(d => ({ id: d.id, ...d.data() }))
       .filter(x => x.ativo !== false && x.tipoControle !== "padaria")
       .forEach(x => {
         if (!x.dataVencimento) return;
-        const s = calcularStatus(x.dataVencimento, padrao, false);
+        const dias = diasAlertaDoLote(x, produtosPorId.get(x.produtoId), padrao);
+        const s = calcularStatus(x.dataVencimento, Number(dias), false);
         itens.push({ id: x.id, nome: x.nome || "Produto", tipo: "Prateleira", quantidade: x.quantidade, data: x.dataVencimento, status: s.status, dias: s.diasRestantes, url: "validade-doces.html" });
       });
     itens.sort((a, b) => a.data.localeCompare(b.data));
     const ativos = itens.length;
     const vencidos = itens.filter(x => x.status === "vencido").length;
-    const atencao = itens.filter(x => x.status === "atencao").length;
+    const atencao = itens.filter(x => x.status === "atencao" || x.status === "promocao").length;
     $("resumo-total").textContent = String(ativos);
     $("resumo-atencao").textContent = String(atencao);
     $("resumo-vencidos").textContent = String(vencidos);

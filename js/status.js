@@ -202,7 +202,8 @@ export function montarGraficoPorProduto(canvas, lotes, limite = 20, aoClicar = n
  */
 export function calcularResumoGerente(lotes) {
   const vencidos = lotes.filter((l) => l.status === "vencido").length;
-  const atencao = lotes.filter((l) => l.status === "atencao" || l.status === "promocao").length;
+  const vencendo = lotes.filter((l) => l.status === "atencao").length;
+  const emPromocao = lotes.filter((l) => l.status === "promocao").length;
 
   if (vencidos > 0) {
     return {
@@ -211,11 +212,20 @@ export function calcularResumoGerente(lotes) {
       texto: vencidos === 1 ? "produto vencido" : "produtos vencidos",
     };
   }
-  if (atencao > 0) {
+  // "Em atenção" depende da antecedência de alerta de cada produto, então o
+  // texto não promete prazo ("esta semana"); promoção ligada é contada à parte.
+  if (vencendo > 0) {
     return {
       status: "atencao",
-      numero: atencao,
-      texto: atencao === 1 ? "produto vencendo esta semana" : "produtos vencendo esta semana",
+      numero: vencendo,
+      texto: vencendo === 1 ? "produto vencendo em breve" : "produtos vencendo em breve",
+    };
+  }
+  if (emPromocao > 0) {
+    return {
+      status: "atencao",
+      numero: emPromocao,
+      texto: emPromocao === 1 ? "produto em promoção" : "produtos em promoção",
     };
   }
   return { status: "ok", numero: null, texto: "Tudo em dia" };

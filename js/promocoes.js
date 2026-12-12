@@ -68,7 +68,9 @@ function renderizar(lotes) {
       <div class="lote-info">
         <div class="lote-produto">${STATUS_ICONE[l.status]} ${escapeHtml(l.produtoNome)}</div>
         <div class="lote-meta">${escapeHtml(l.local || "—")} · ${l.quantidade} un.</div>
-        <div class="lote-preco-venda">
+        ${l.status === "vencido"
+          ? `<div class="lote-instrucao lote-dias--vencido">Já venceu — retirar do estoque. Dê a baixa como "Vencido" na <a href="vistoria.html?lote=${encodeURIComponent(l.id)}">Vistoria</a>.</div>`
+          : `<div class="lote-preco-venda">
           <label class="switch">
             <input type="checkbox" data-id="${escapeHtml(l.id)}" class="chk-promo" ${l.promocaoAtiva ? "checked" : ""} />
             <span class="switch-trilho" aria-hidden="true"></span>
@@ -76,7 +78,7 @@ function renderizar(lotes) {
           </label>
           <input type="number" step="0.01" min="0" class="input-preco-promo" data-id="${escapeHtml(l.id)}" placeholder="Preço promo. (R$)" value="${escapeHtml(l.precoPromocional ?? "")}" />
           <button type="button" class="btn-secundario btn-salvar-promo" data-id="${escapeHtml(l.id)}">Salvar</button>
-        </div>
+        </div>`}
       </div>
       <div class="lote-dados">
         <div class="lote-dias lote-dias--${l.status}">${formatarDiasRestantes(l.diasRestantes)}</div>
@@ -90,6 +92,12 @@ function renderizar(lotes) {
       const id = btn.dataset.id;
       const promocaoAtiva = container.querySelector(`.chk-promo[data-id="${id}"]`).checked;
       const precoPromocional = Number(container.querySelector(`.input-preco-promo[data-id="${id}"]`).value) || null;
+
+      // Promoção ligada sem preço não ajuda ninguém: exige o valor.
+      if (promocaoAtiva && !(precoPromocional > 0)) {
+        mostrarToast("Informe o preço promocional para ativar a promoção.", "erro");
+        return;
+      }
 
       btn.disabled = true;
       try {
