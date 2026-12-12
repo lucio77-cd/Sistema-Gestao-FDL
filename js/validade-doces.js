@@ -3,6 +3,7 @@ import { protegerPagina } from "./auth-guard.js";
 import { iniciarNavegacao } from "./nav.js";
 import { mostrarToast } from "./toast.js";
 import { calcularStatus, formatarDiasRestantes, seloHtml, escapeHtml, diasAlertaDoLote } from "./status.js";
+import { ehProdutoDePrateleira, CATEGORIA_PRATELEIRA, chaveOpcao } from "./opcoes-produto.js";
 import {
   collection, query, where, getDocs, addDoc, doc, updateDoc, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -73,13 +74,14 @@ async function carregarProdutos() {
 function renderizarOpcoesProdutos() {
   const atual = seletorProduto.value;
   seletorProduto.innerHTML = '<option value="">Selecione um produto cadastrado</option>' +
-    produtos.map(p => {
+    produtos.filter(ehProdutoDePrateleira).map(p => {
       const detalhe = descricaoProduto(p);
       const rotulo = detalhe ? `${p.nome} — ${detalhe}` : p.nome;
       return `<option value="${escapeHtml(p.id)}">${escapeHtml(rotulo)}</option>`;
     }).join("");
-  if (produtos.some(p => p.id === atual)) seletorProduto.value = atual;
-  if (!produtos.length) seletorProduto.innerHTML = '<option value="">Nenhum produto ativo cadastrado</option>';
+  const daPrateleira = produtos.filter(ehProdutoDePrateleira);
+  if (daPrateleira.some(p => p.id === atual)) seletorProduto.value = atual;
+  if (!daPrateleira.length) seletorProduto.innerHTML = '<option value="">Nenhum produto da prateleira — use "Novo produto" abaixo</option>';
 }
 
 async function carregarRegistros() {
@@ -178,6 +180,12 @@ function iniciarEdicao(id) {
 
   // Compatibilidade com lotes antigos que não tinham vínculo com o catálogo.
   if (registro.produtoId && produtos.some(p => p.id === registro.produtoId)) {
+    // Lote antigo de um produto que a lista não mostra mais (ex.: categoria de
+    // bebida): inclui a opção para a edição não perder o produto.
+    if (![...seletorProduto.options].some(o => o.value === registro.produtoId)) {
+      const antigo = produtos.find(p => p.id === registro.produtoId);
+      seletorProduto.add(new Option(antigo.nome, antigo.id));
+    }
     seletorProduto.value = registro.produtoId;
   } else {
     const legado = `__legado__${registro.id}`;
@@ -365,4 +373,81 @@ lista.addEventListener("click", async evento => {
       botao.disabled = false;
     }
   }
+});
+
+// ---------- Novo produto da prateleira (direto desta tela) ----------
+// O cadastro nasce aqui, onde o produto é usado. Ele recebe a categoria
+// "Prateleira", que o mantém fora das listas de bebidas.
+
+let criandoProduto = false;
+
+async function cadastrarProdutoPrateleira() {
+  if (criandoProduto || !estabelecimentoAtual) return;
+  const nome = $("doce-novo-nome").value.trim().replace(/\s+/g, " ");
+  const marca = $("doce-novo-marca").value.trim();
+  const textoCusto = $("doce-novo-custo").value.trim().replace(",", ".");
+  const custo = textoCusto === "" ? null : Number(textoCusto);
+
+  if (!nome || nome.length > 160 || marca.length > 100 ||
+      (custo !== null && (!Number.isFinite(custo) || custo < 0 || custo > 1000000))) {
+    mostrarToast("Informe o nome do produto e confira o preço de custo.", "erro");
+    return;
+  }
+
+  const existente = produtos.find(p => chaveOpcao(p.nome) === chaveOpcao(nome) && chaveOpcao(p.marca) === chaveOpcao(marca));
+  if (existente) {
+    if (ehProdutoDePrateleira(existente)) {
+      seletorProduto.value = existente.id;
+      $("doce-novo-produto").open = false;
+      mostrarToast(`"${existente.nome}" já estava cadastrado. Selecionei o produto.`);
+    } else {
+      mostrarToast(`"${existente.nome}" já existe como bebida. Em Produtos, mude a categoria para Prateleira se ele for da prateleira.`, "erro");
+    }
+    return;
+  }
+
+  criandoProduto = true;
+  const botao = $("doce-novo-salvar");
+  botao.disabled = true;
+  try {
+    const dados = {
+      estabelecimentoId: estabelecimentoAtual.id,
+      nome,
+      marca,
+      categoria: CATEGORIA_PRATELEIRA,
+      localEstoque: "seco",
+      locaisEstoque: ["seco"],
+      precoCusto: custo,
+      ativo: true,
+      criadoEm: serverTimestamp(),
+      atualizadoEm: serverTimestamp()
+    };
+    const ref = await addDoc(collection(db, "produtos"), dados);
+    produtos.push({ id: ref.id, ...dados, criadoEm: null, atualizadoEm: null });
+    produtos.sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR", { sensitivity: "base" }));
+    renderizarOpcoesProdutos();
+    seletorProduto.value = ref.id;
+    $("doce-novo-nome").value = "";
+    $("doce-novo-marca").value = "";
+    $("doce-novo-custo").value = "";
+    $("doce-novo-produto").open = false;
+    mostrarToast(`Produto "${nome}" cadastrado. Agora informe a quantidade e o vencimento.` + (custo === null ? " Sem preço de custo, o valor da perda ficará R$ 0,00." : ""));
+    $("doce-quantidade").focus();
+  } catch (erro) {
+    console.error("Falha ao cadastrar produto da prateleira:", erro);
+    mostrarToast("Não foi possível cadastrar o produto. Confira as permissões do Firestore.", "erro");
+  } finally {
+    criandoProduto = false;
+    botao.disabled = false;
+  }
+}
+
+$("doce-novo-salvar").addEventListener("click", cadastrarProdutoPrateleira);
+// Enter nesses campos cadastra o produto, em vez de enviar o formulário do lote.
+["doce-novo-nome", "doce-novo-marca", "doce-novo-custo"].forEach(id => {
+  $(id).addEventListener("keydown", evento => {
+    if (evento.key !== "Enter") return;
+    evento.preventDefault();
+    cadastrarProdutoPrateleira();
+  });
 });

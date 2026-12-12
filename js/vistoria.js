@@ -3,6 +3,7 @@ import { protegerPagina } from "./auth-guard.js";
 import { iniciarNavegacao } from "./nav.js";
 import { calcularStatus, formatarData, formatarValorOuAviso, diasAlertaDoLote } from "./status.js";
 import { mostrarToast } from "./toast.js";
+import { categoriaEhPrateleira } from "./opcoes-produto.js";
 import {
   collection,
   query,
@@ -207,6 +208,8 @@ async function carregarProdutos() {
   select.innerHTML = '<option value="">Selecione…</option>';
   snap.forEach((d) => {
     produtosCache[d.id] = { id: d.id, ...d.data() };
+    // Produtos da prateleira têm a própria tela (Validades); fora desta lista.
+    if (categoriaEhPrateleira(d.data())) return;
     const opt = document.createElement("option");
     opt.value = d.id;
     opt.textContent = d.data().nome;

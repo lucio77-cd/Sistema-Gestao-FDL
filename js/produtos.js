@@ -94,7 +94,7 @@ function renderizarProdutos() {
 
   if (!filtrados.length) {
     container.innerHTML = '<p class="mensagem-vazio">' +
-      (produtos.length ? "Nenhum produto corresponde aos filtros selecionados." : 'Nenhum produto cadastrado ainda. Cadastre um produto pela aba Estoque.') +
+      (produtos.length ? "Nenhum produto corresponde aos filtros selecionados." : 'Nenhum produto cadastrado ainda. Produtos da prateleira se cadastram em Validades (Novo produto); bebidas, em Vistoria > Adicionar novo.') +
       '</p>';
     return;
   }

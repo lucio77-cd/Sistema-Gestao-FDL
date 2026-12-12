@@ -4,8 +4,31 @@
 
 export const OPCOES_CATEGORIA = [
   "Refrigerante", "Água", "Suco", "Cerveja", "Energético",
-  "Isotônico", "Chá", "Laticínio", "Destilado", "Vinho", "Outro"
+  "Isotônico", "Chá", "Laticínio", "Destilado", "Vinho", "Prateleira", "Outro"
 ];
+
+// Produtos da área de venda (chocolate, biscoito, snack...) usam a categoria
+// "Prateleira". É ela que separa o que aparece em Validades do que aparece em
+// Bebidas, para ninguém procurar chocolate no meio de refrigerante.
+export const CATEGORIA_PRATELEIRA = "Prateleira";
+
+export const CATEGORIAS_BEBIDA = [
+  "Refrigerante", "Água", "Suco", "Cerveja", "Energético",
+  "Isotônico", "Chá", "Laticínio", "Destilado", "Vinho"
+];
+
+// Marcado explicitamente como prateleira (usado para esconder da lista de bebidas).
+export function categoriaEhPrateleira(produto) {
+  return chaveOpcao(produto?.categoria) === chaveOpcao(CATEGORIA_PRATELEIRA);
+}
+
+// Entra na lista de Validades: prateleira ou qualquer coisa que não seja uma
+// categoria de bebida conhecida (inclui produto ainda sem categoria).
+export function ehProdutoDePrateleira(produto) {
+  if (categoriaEhPrateleira(produto)) return true;
+  const chave = chaveOpcao(produto?.categoria);
+  return !CATEGORIAS_BEBIDA.some((categoria) => chaveOpcao(categoria) === chave);
+}
 
 export const OPCOES_EMBALAGEM = [
   "Lata", "PET", "Vidro", "Long neck", "Garrafa",

@@ -1954,3 +1954,8 @@ label.switch {
   .tabbar-item .nav-icone { width: 22px; height: 22px; flex-basis: 22px; }
   .tabbar-item .nav-rotulo { font-size: .68rem; }
 }
+
+/* Novo produto direto na tela Validades */
+.doce-novo-produto { margin-top:.4rem; }
+.doce-novo-produto summary { cursor:pointer; color:var(--primary); font-weight:650; font-size:.88rem; min-height:44px; display:flex; align-items:center; }
+.doce-novo-grid { display:grid; gap:.7rem; padding:.5rem 0 .2rem; }

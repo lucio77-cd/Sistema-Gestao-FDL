@@ -2,6 +2,7 @@ import { db } from "./firebase-config.js";
 import { protegerPagina } from "./auth-guard.js";
 import { iniciarNavegacao } from "./nav.js";
 import { mostrarToast } from "./toast.js";
+import { categoriaEhPrateleira } from "./opcoes-produto.js";
 import { calcularStatus, formatarDiasRestantes, seloHtml, escapeHtml } from "./status.js";
 import { collection, query, where, getDocs, addDoc, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -19,7 +20,7 @@ async function carregarProdutos(){
   const snap=await getDocs(query(collection(db,"produtos"),where("estabelecimentoId","==",estabelecimento.id)));
   produtos=snap.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.ativo!==false)
     .sort((a,b)=>String(a.nome||"").localeCompare(String(b.nome||""),"pt-BR"));
-  seletor.innerHTML='<option value="">Selecione uma bebida</option>'+produtos.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml([p.nome,p.marca,p.variante,p.embalagem,p.volume].filter(Boolean).join(" · "))}</option>`).join("");
+  seletor.innerHTML='<option value="">Selecione uma bebida</option>'+produtos.filter(p=>!categoriaEhPrateleira(p)).map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml([p.nome,p.marca,p.variante,p.embalagem,p.volume].filter(Boolean).join(" · "))}</option>`).join("");
 }
 async function carregarLotes(){
   lista.innerHTML='<p class="mensagem-vazio">Carregando lotes…</p>';

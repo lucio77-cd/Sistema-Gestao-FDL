@@ -39,9 +39,18 @@
       </div>
       <form id="form-doce" class="doces-form">
         <div class="doces-campo doces-campo--nome">
-          <label for="doce-produto">Produto cadastrado</label>
+          <label for="doce-produto">Produto da prateleira</label>
           <select id="doce-produto" required><option value="">Carregando produtos…</option></select>
-          <small class="legenda">Ex.: Trento, KitKat, Bis, wafer e chocolates. Se não estiver na lista, cadastre primeiro em Produtos.</small>
+          <small class="legenda">Só aparecem produtos da prateleira (as bebidas ficam em Bebidas). Não achou? Cadastre em "Novo produto".</small>
+          <details class="doce-novo-produto" id="doce-novo-produto">
+            <summary>+ Novo produto</summary>
+            <div class="doce-novo-grid">
+              <div class="doces-campo"><label for="doce-novo-nome">Nome do produto *</label><input id="doce-novo-nome" type="text" maxlength="160" autocomplete="off" placeholder="Ex.: Chocolate Trento" /></div>
+              <div class="doces-campo"><label for="doce-novo-marca">Marca (opcional)</label><input id="doce-novo-marca" type="text" maxlength="100" autocomplete="off" /></div>
+              <div class="doces-campo"><label for="doce-novo-custo">Preço de custo (R$)</label><input id="doce-novo-custo" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 3,50" /><small class="legenda">Usado para calcular o valor da perda se vencer.</small></div>
+              <button type="button" class="btn btn-secundario" id="doce-novo-salvar">Cadastrar e selecionar</button>
+            </div>
+          </details>
         </div>
         <div class="doces-campo">
           <label for="doce-quantidade">Quantidade neste lote</label>
