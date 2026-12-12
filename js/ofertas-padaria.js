@@ -32,9 +32,13 @@ function hojeLocal() {
   return `${ano}-${mes}-${dia}`;
 }
 
+// A data da oferta pode ser hoje ou um dia que passou (quem esqueceu de
+// registrar ainda consegue lançar depois). Data futura não faz sentido.
 function definirDataOfertaHoje() {
-  $("oferta-vencimento").value = hojeLocal();
-  $("oferta-vencimento").readOnly = false;
+  const campo = $("oferta-vencimento");
+  campo.value = hojeLocal();
+  campo.max = hojeLocal();
+  campo.readOnly = false;
 }
 
 function dataPt(valor) {
@@ -58,6 +62,45 @@ function escapar(valor) {
   })[caractere]);
 }
 
+// ---------- Nome do produto (uma grafia só por produto) ----------
+// "Pão de queijo", "pao de queijo" e "Pão  de queijo " são o mesmo produto.
+// Sem isso, cada grafia vira uma série separada no gráfico e na sugestão.
+
+function limparNome(nome) {
+  return String(nome ?? "").trim().replace(/\s+/g, " ");
+}
+
+function chaveNome(nome) {
+  return limparNome(nome)
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLocaleLowerCase("pt-BR");
+}
+
+// Se já existe um registro com esse produto, reaproveita a grafia mais recente.
+function nomeCanonico(nome) {
+  const limpo = limparNome(nome);
+  const chave = chaveNome(limpo);
+  const existente = registros.find(r => chaveNome(r.produtoNome) === chave);
+  return existente ? limparNome(existente.produtoNome) : limpo;
+}
+
+function nomesConhecidos() {
+  const porChave = new Map();
+  registros.forEach(r => {
+    const nome = limparNome(r.produtoNome);
+    const chave = chaveNome(nome);
+    if (nome && !porChave.has(chave)) porChave.set(chave, nome); // registros já vêm do mais recente
+  });
+  return [...porChave.values()].sort((a, b) => a.localeCompare(b, "pt-BR", { sensitivity: "base" }));
+}
+
+function atualizarSugestoesDeNome() {
+  const datalist = $("oferta-produtos-lista");
+  if (!datalist) return;
+  datalist.replaceChildren(...nomesConhecidos().map(nome => new Option(nome)));
+}
+
 async function carregarRegistros() {
   lista.innerHTML = '<p class="mensagem-vazio">Carregando registros…</p>';
   try {
@@ -69,7 +112,9 @@ async function carregarRegistros() {
       .sort((a, b) => String(b.dataVencimento || "").localeCompare(String(a.dataVencimento || "")));
     atualizarResumo();
     atualizarFiltro();
+    atualizarSugestoesDeNome();
     renderizarLista();
+    renderizarSugestoes();
     renderizarGrafico();
   } catch (erro) {
     console.error("Falha ao carregar histórico de ofertas:", erro);
@@ -80,7 +125,7 @@ async function carregarRegistros() {
 }
 
 function atualizarResumo() {
-  const produtos = new Set(registros.map(r => String(r.produtoNome || "").trim().toLocaleLowerCase("pt-BR")).filter(Boolean));
+  const produtos = new Set(registros.map(r => chaveNome(r.produtoNome)).filter(Boolean));
   $("ofertas-total-registros").textContent = String(registros.length);
   $("ofertas-total-unidades").textContent = String(registros.reduce((total, r) => total + (Number(r.quantidade) || 0), 0));
   $("ofertas-total-produtos").textContent = String(produtos.size);
@@ -89,8 +134,7 @@ function atualizarResumo() {
 function atualizarFiltro() {
   const filtro = $("oferta-filtro-produto");
   const anterior = filtro.value;
-  const nomes = [...new Set(registros.map(r => String(r.produtoNome || "").trim()).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, "pt-BR", { sensitivity: "base" }));
+  const nomes = nomesConhecidos();
   filtro.replaceChildren(new Option("Todos os produtos", ""));
   nomes.forEach(nome => filtro.add(new Option(nome, nome)));
   if (nomes.includes(anterior)) filtro.value = anterior;
@@ -98,17 +142,89 @@ function atualizarFiltro() {
 
 function renderizarLista() {
   if (!registros.length) {
-    lista.innerHTML = '<div class="estado-vazio"><p>Nenhuma oferta registrada ainda.</p><span class="legenda">Registre o produto somente no dia do vencimento, quando ele entrar em oferta.</span></div>';
+    lista.innerHTML = '<div class="estado-vazio"><p>Nenhuma oferta registrada ainda.</p><span class="legenda">Registre o produto no dia do vencimento, quando ele entrar em oferta.</span></div>';
     return;
   }
-  lista.innerHTML = registros.map(r =>
-    '<article class="oferta-item" data-id="' + escapar(r.id) + '">' +
+  lista.innerHTML = registros.map(r => {
+    const oferta = Number(r.quantidade) || 0;
+    const produzida = Number(r.quantidadeProduzida) || 0;
+    const detalheProducao = produzida > 0
+      ? '<p>Produzidas: <strong>' + produzida + '</strong> · sobra de <strong>' + Math.round((oferta / produzida) * 100) + '%</strong></p>'
+      : '';
+    const textoQuantidade = oferta === 0
+      ? '<strong>0</strong> unidade(s) em oferta — sem sobra'
+      : '<strong>' + oferta + '</strong> unidade(s) colocada(s) em oferta';
+    return '<article class="oferta-item" data-id="' + escapar(r.id) + '">' +
       '<div><h3>' + escapar(r.produtoNome) + '</h3>' +
       '<p>Produção: <strong>' + dataPt(r.dataProducao) + '</strong> · Oferta/vencimento: <strong>' + dataPt(r.dataVencimento) + '</strong></p>' +
-      '<p><strong>' + (Number(r.quantidade) || 0) + '</strong> unidade(s) colocada(s) em oferta</p></div>' +
+      '<p>' + textoQuantidade + '</p>' + detalheProducao + '</div>' +
       '<div class="oferta-item-acoes"><button type="button" class="btn-texto" data-acao="editar">Editar</button></div>' +
-    '</article>'
-  ).join("");
+    '</article>';
+  }).join("");
+}
+
+// ---------- Quanto vale produzir ----------
+// Usa só os registros em que a quantidade produzida foi informada.
+// Venda estimada por dia = produzido − colocado em oferta. A sugestão é essa
+// média + 10% de folga. É uma estimativa simples e transparente, não uma
+// previsão: dias em que acabou antes do fim escondem a demanda real.
+
+function calcularSugestoes() {
+  const grupos = new Map();
+  registros.forEach(r => {
+    const produzida = Number(r.quantidadeProduzida) || 0;
+    if (produzida < 1) return;
+    const chave = chaveNome(r.produtoNome);
+    if (!grupos.has(chave)) grupos.set(chave, { nome: limparNome(r.produtoNome), n: 0, produzida: 0, oferta: 0 });
+    const g = grupos.get(chave);
+    g.n += 1;
+    g.produzida += produzida;
+    g.oferta += Number(r.quantidade) || 0;
+  });
+
+  return [...grupos.values()].map(g => {
+    const mediaProduzida = g.produzida / g.n;
+    const mediaOferta = g.oferta / g.n;
+    const sobra = g.produzida > 0 ? g.oferta / g.produzida : 0;
+    const mediaVendida = Math.max(0, mediaProduzida - mediaOferta);
+    return {
+      nome: g.nome,
+      n: g.n,
+      mediaProduzida,
+      mediaOferta,
+      sobra,
+      sugerida: Math.max(1, Math.ceil(mediaVendida * 1.1)),
+      confianca: g.n >= 10 ? "boa" : g.n >= 5 ? "razoável" : "poucos dados"
+    };
+  }).sort((a, b) => b.sobra - a.sobra || a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" }));
+}
+
+function formatarNumero(valor) {
+  return (Math.round(valor * 10) / 10).toLocaleString("pt-BR");
+}
+
+function renderizarSugestoes() {
+  const alvo = $("ofertas-sugestao");
+  if (!alvo) return;
+  const sugestoes = calcularSugestoes();
+  if (!sugestoes.length) {
+    alvo.innerHTML = '<p class="mensagem-vazio">Ainda não há dados. Informe a quantidade produzida ao registrar as ofertas (e registre também os dias em que nada sobrou).</p>';
+    return;
+  }
+  alvo.innerHTML = sugestoes.map(s => {
+    let conselho = "Sobra dentro do esperado: mantenha a produção e acompanhe.";
+    if (s.sobra >= 0.3) conselho = "Sobra alta: vale reduzir a produção para perto da sugestão.";
+    else if (s.sobra <= 0.1) conselho = "Sobra baixa: se costuma faltar, pode produzir um pouco mais.";
+    const aviso = s.confianca === "poucos dados"
+      ? " Poucos registros (" + s.n + "): use como referência, não como regra."
+      : "";
+    return '<article class="oferta-item">' +
+      '<div><h3>' + escapar(s.nome) + '</h3>' +
+      '<p>Produzindo em média <strong>' + formatarNumero(s.mediaProduzida) + '</strong> · vão para oferta <strong>' + formatarNumero(s.mediaOferta) + '</strong> (<strong>' + Math.round(s.sobra * 100) + '%</strong> de sobra)</p>' +
+      '<p>Sugestão: produzir cerca de <strong>' + s.sugerida + '</strong> por dia · base de ' + s.n + ' registro(s), confiança ' + s.confianca + '.</p>' +
+      '<p>' + escapar(conselho + aviso) + '</p></div>' +
+    '</article>';
+  }).join("");
 }
 
 function renderizarGrafico() {
@@ -141,8 +257,8 @@ function renderizarGrafico() {
   vazio.hidden = true;
   const total = dias.reduce((soma, dia) => soma + porDia.get(dia), 0);
   $("oferta-resumo-grafico").textContent = filtro
-    ? filtro + " · " + dias.length + " dia(s) com oferta · " + total + " unidade(s)"
-    : dias.length + " dia(s) com oferta · " + total + " unidade(s) no histórico";
+    ? filtro + " · " + dias.length + " dia(s) com registro · " + total + " unidade(s) em oferta"
+    : dias.length + " dia(s) com registro · " + total + " unidade(s) em oferta no histórico";
   grafico = new Chart(canvas, {
     type: "bar",
     data: {
@@ -167,8 +283,8 @@ function renderizarGrafico() {
 function limparFormulario() {
   form.reset();
   $("oferta-quantidade").value = "1";
+  $("oferta-produzida").value = "";
   editandoId = null;
-  $("oferta-vencimento").readOnly = false;
   definirDataOfertaHoje();
   $("oferta-form-titulo").textContent = "Registrar produto em oferta";
   $("oferta-salvar").textContent = "Salvar registro";
@@ -182,8 +298,9 @@ function editar(id) {
   $("oferta-produto").value = registro.produtoNome || "";
   $("oferta-producao").value = registro.dataProducao || "";
   $("oferta-vencimento").value = registro.dataVencimento || "";
-  $("oferta-vencimento").readOnly = true;
-  $("oferta-quantidade").value = String(registro.quantidade || 1);
+  $("oferta-vencimento").max = hojeLocal();
+  $("oferta-quantidade").value = String(registro.quantidade ?? 1);
+  $("oferta-produzida").value = registro.quantidadeProduzida ? String(registro.quantidadeProduzida) : "";
   $("oferta-form-titulo").textContent = "Corrigir registro de oferta";
   $("oferta-salvar").textContent = "Salvar correção";
   $("oferta-cancelar").hidden = false;
@@ -193,19 +310,34 @@ function editar(id) {
 form.addEventListener("submit", async evento => {
   evento.preventDefault();
   if (salvando || !estabelecimento) return;
-  const produtoNome = $("oferta-produto").value.trim();
+  const produtoNome = nomeCanonico($("oferta-produto").value);
   const dataProducao = $("oferta-producao").value;
   const dataVencimento = $("oferta-vencimento").value;
   const quantidade = Number($("oferta-quantidade").value);
-  const registroOriginal = editandoId ? registros.find(r => r.id === editandoId) : null;
+  const textoProduzida = $("oferta-produzida").value.trim();
+  const produzida = textoProduzida === "" ? null : Number(textoProduzida);
 
   const datasValidas = dataValida(dataProducao) && dataValida(dataVencimento) &&
     dataProducao <= dataVencimento &&
-    (registroOriginal ? dataVencimento === registroOriginal.dataVencimento : dataVencimento === hojeLocal());
+    dataVencimento <= hojeLocal();
 
-  if (!produtoNome || produtoNome.length > 160 || !datasValidas ||
-      !Number.isInteger(quantidade) || quantidade < 1 || quantidade > 1000000) {
-    mostrarToast("A oferta deve ser registrada no próprio dia do vencimento. Confira também a produção e a quantidade.", "erro");
+  if (!produtoNome || produtoNome.length > 160 || !datasValidas) {
+    mostrarToast("Confira o produto e as datas: a oferta não pode ser de um dia futuro, e a produção não pode ser depois do vencimento.", "erro");
+    return;
+  }
+
+  // Quantidade em oferta: 0 só vale quando a produção foi informada
+  // (é o registro de um dia em que nada sobrou).
+  const quantidadeOk = Number.isInteger(quantidade) && quantidade >= 0 && quantidade <= 1000000;
+  const produzidaOk = produzida === null ||
+    (Number.isInteger(produzida) && produzida >= 1 && produzida <= 1000000 && produzida >= quantidade);
+  if (!quantidadeOk || !produzidaOk || (quantidade === 0 && produzida === null)) {
+    mostrarToast(
+      quantidade === 0 && produzida === null
+        ? "Para registrar um dia sem sobra (0 em oferta), informe também a quantidade produzida."
+        : "Confira as quantidades: a produzida não pode ser menor que a colocada em oferta.",
+      "erro"
+    );
     return;
   }
 
@@ -218,6 +350,7 @@ form.addEventListener("submit", async evento => {
     quantidade,
     atualizadoEm: serverTimestamp()
   };
+  if (produzida !== null) dados.quantidadeProduzida = produzida;
   try {
     if (editandoId) {
       await updateDoc(doc(db, "ofertasPadaria", editandoId), dados);
@@ -234,7 +367,13 @@ form.addEventListener("submit", async evento => {
     await carregarRegistros();
   } catch (erro) {
     console.error("Falha ao salvar oferta:", erro);
-    mostrarToast("Não foi possível salvar. Confira as regras do Firestore.", "erro");
+    const usouCampoNovo = produzida !== null || quantidade === 0;
+    mostrarToast(
+      erro && erro.code === "permission-denied" && usouCampoNovo
+        ? "Não salvou: as regras do Firestore ainda não aceitam a quantidade produzida. Publique o firestore.rules atualizado no Firebase ou deixe esse campo em branco."
+        : "Não foi possível salvar. Confira as regras do Firestore.",
+      "erro"
+    );
   } finally {
     salvando = false;
     $("oferta-salvar").disabled = false;

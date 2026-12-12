@@ -254,6 +254,52 @@ describe("histórico de ofertas da padaria", () => {
     }));
   });
 
+  it("permite registrar um dia sem sobra quando a produção é informada", async () => {
+    const db = usuarioA();
+    await assertSucceeds(setDoc(
+      doc(db, "ofertasPadaria", "oferta-sem-sobra"),
+      oferta(estabelecimentoA.id, { quantidade: 0, quantidadeProduzida: 20 })
+    ));
+  });
+
+  it("aceita quantidade produzida maior ou igual à colocada em oferta", async () => {
+    const db = usuarioA();
+    await assertSucceeds(setDoc(
+      doc(db, "ofertasPadaria", "oferta-com-producao"),
+      oferta(estabelecimentoA.id, { quantidade: 5, quantidadeProduzida: 5 })
+    ));
+  });
+
+  it("impede quantidade produzida menor que a colocada em oferta", async () => {
+    const db = usuarioA();
+    await assertFails(setDoc(
+      doc(db, "ofertasPadaria", "oferta-producao-menor"),
+      oferta(estabelecimentoA.id, { quantidade: 12, quantidadeProduzida: 10 })
+    ));
+  });
+
+  it("impede quantidade produzida inválida", async () => {
+    const db = usuarioA();
+    await assertFails(setDoc(
+      doc(db, "ofertasPadaria", "oferta-producao-zero"),
+      oferta(estabelecimentoA.id, { quantidade: 1, quantidadeProduzida: 0 })
+    ));
+    await assertFails(setDoc(
+      doc(db, "ofertasPadaria", "oferta-producao-texto"),
+      oferta(estabelecimentoA.id, { quantidadeProduzida: "20" })
+    ));
+  });
+
+  it("permite acrescentar a produção a um registro antigo", async () => {
+    const db = usuarioA();
+    const ref = doc(db, "ofertasPadaria", "oferta-antiga");
+    await assertSucceeds(setDoc(ref, oferta(estabelecimentoA.id)));
+    await assertSucceeds(updateDoc(ref, {
+      quantidadeProduzida: 20,
+      atualizadoEm: Timestamp.now()
+    }));
+  });
+
   it("isola a leitura de ofertas por estabelecimento", async () => {
     const dbA = usuarioA();
     const dbB = usuarioB();

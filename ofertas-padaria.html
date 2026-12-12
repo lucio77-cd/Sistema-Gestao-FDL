@@ -37,7 +37,7 @@
 <header class="topo"><div class="topo-marca">Gestão FDL</div><div class="topo-sub" id="nome-estabelecimento">Carregando…</div></header>
 <main>
   <div class="oferta-cabecalho">
-    <div><p class="doces-sobretitulo">HISTÓRICO DA PADARIA</p><h1>Ofertas da padaria</h1><p class="legenda">Registre os produtos colocados em oferta no próprio dia do vencimento. O registro não movimenta estoque nem Caixa.</p></div>
+    <div><p class="doces-sobretitulo">HISTÓRICO DA PADARIA</p><h1>Ofertas da padaria</h1><p class="legenda">Registre os produtos colocados em oferta no dia do vencimento (se esqueceu, ainda dá para lançar depois). Informe também quantas unidades foram produzidas para ver quanto vale produzir. O registro não movimenta estoque nem Caixa.</p></div>
     <div class="oferta-icone" aria-hidden="true">🥐</div>
   </div>
 
@@ -50,13 +50,20 @@
   <section class="painel">
     <h2 id="oferta-form-titulo">Registrar produto em oferta</h2>
     <form id="form-oferta" class="oferta-form-grid">
-      <div class="campo campo--full"><label for="oferta-produto">Nome do produto</label><input id="oferta-produto" type="text" maxlength="160" placeholder="Ex.: Cuca de farofa" required></div>
+      <div class="campo campo--full"><label for="oferta-produto">Nome do produto</label><input id="oferta-produto" type="text" maxlength="160" list="oferta-produtos-lista" autocomplete="off" placeholder="Ex.: Cuca de farofa" required><datalist id="oferta-produtos-lista"></datalist></div>
       <div class="campo"><label for="oferta-producao">Data de produção</label><input id="oferta-producao" type="date" required></div>
       <div class="campo"><label for="oferta-vencimento">Data de vencimento / oferta</label><input id="oferta-vencimento" type="date" required></div>
-      <div class="campo"><label for="oferta-quantidade">Quantidade colocada em oferta</label><input id="oferta-quantidade" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="1" required></div>
-      <div class="campo campo--full"><p class="oferta-ajuda">A data da oferta é automaticamente considerada igual à data de vencimento. Cada registro fica no histórico, mesmo que o produto seja cadastrado novamente em outro dia.</p></div>
+      <div class="campo"><label for="oferta-quantidade">Quantidade colocada em oferta</label><input id="oferta-quantidade" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="1" required></div>
+      <div class="campo"><label for="oferta-produzida">Quantidade produzida (opcional)</label><input id="oferta-produzida" type="number" min="1" max="1000000" step="1" inputmode="numeric" placeholder="Ex.: 20"></div>
+      <div class="campo campo--full"><p class="oferta-ajuda">A data da oferta é considerada igual à data de vencimento. Se nada sobrou no dia, registre 0 em oferta e informe a quantidade produzida: isso evita superestimar a sobra. Cada registro fica no histórico.</p></div>
       <div class="campo campo--full"><div class="doces-form-acoes"><button class="btn" id="oferta-salvar" type="submit">Salvar registro</button><button class="btn btn-secundario" id="oferta-cancelar" type="button" hidden>Cancelar edição</button></div></div>
     </form>
+  </section>
+
+  <section class="painel">
+    <h2>Quanto vale produzir</h2>
+    <p class="legenda">Calculado só com os registros que têm a quantidade produzida. Venda estimada = produzido − colocado em oferta; a sugestão soma 10% de folga. É uma estimativa para orientar, e quanto mais registros, mais confiável.</p>
+    <div class="oferta-lista" id="ofertas-sugestao" aria-live="polite"><p class="mensagem-vazio">Carregando…</p></div>
   </section>
 
   <section class="painel">

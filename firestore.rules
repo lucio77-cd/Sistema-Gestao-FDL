@@ -508,7 +508,8 @@ service cloud.firestore {
     function ofertaPadariaValida(data) {
       return data.keys().hasOnly([
           'estabelecimentoId', 'produtoNome', 'dataProducao',
-          'dataVencimento', 'quantidade', 'criadoEm', 'atualizadoEm'
+          'dataVencimento', 'quantidade', 'quantidadeProduzida',
+          'criadoEm', 'atualizadoEm'
         ])
         && data.produtoNome is string
         && data.produtoNome.size() > 0
@@ -521,8 +522,16 @@ service cloud.firestore {
         && data.dataVencimento.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && data.dataProducao <= data.dataVencimento
         && data.quantidade is int
-        && data.quantidade >= 1
+        && data.quantidade >= 0
         && data.quantidade <= 1000000
+        // Quantidade produzida (opcional): permite calcular a sobra. Um dia
+        // sem sobra é registrado com quantidade 0, mas só junto da produção.
+        && (!('quantidadeProduzida' in data)
+          || (data.quantidadeProduzida is int
+            && data.quantidadeProduzida >= 1
+            && data.quantidadeProduzida <= 1000000
+            && data.quantidadeProduzida >= data.quantidade))
+        && (data.quantidade >= 1 || 'quantidadeProduzida' in data)
         && data.criadoEm is timestamp
         && data.atualizadoEm is timestamp;
     }
@@ -534,7 +543,7 @@ service cloud.firestore {
       allow update: if mesmoEstabelecimento()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'produtoNome', 'dataProducao', 'dataVencimento',
-          'quantidade', 'atualizadoEm'
+          'quantidade', 'quantidadeProduzida', 'atualizadoEm'
         ])
         && ofertaPadariaValida(request.resource.data);
       allow delete: if false;
