@@ -23,29 +23,6 @@ protegerPagina(({ estabelecimento }) => {
   document.getElementById("nome-estabelecimento").textContent = estabelecimento.nome;
   document.getElementById("nome-input").value = estabelecimento.nome;
   document.getElementById("dias-alerta-input").value = estabelecimento.diasAlertaPadrao ?? 3;
-  document.getElementById("toggle-caixa").checked = !!estabelecimento.baixaAutomaticaAtiva;
-});
-
-document.getElementById("toggle-caixa").addEventListener("change", async (e) => {
-  if (!estabelecimentoAtual) {
-    e.target.checked = !e.target.checked;
-    mostrarToast("Aguarde o carregamento das configurações.", "erro");
-    return;
-  }
-  const toggle = e.currentTarget;
-  toggle.disabled = true;
-  try {
-    await updateDoc(doc(db, "estabelecimentos", estabelecimentoAtual.id), {
-      baixaAutomaticaAtiva: toggle.checked,
-    });
-    mostrarToast(toggle.checked ? "Caixa ativado." : "Caixa desativado.", "ok");
-  } catch (erro) {
-    console.error(erro);
-    toggle.checked = !toggle.checked;
-    mostrarToast("Não foi possível salvar. Tente novamente.", "erro");
-  } finally {
-    toggle.disabled = false;
-  }
 });
 
 document.getElementById("btn-salvar-config").addEventListener("click", async () => {
@@ -81,6 +58,7 @@ document.getElementById("btn-salvar-config").addEventListener("click", async () 
   } catch (erro) {
     console.error(erro);
     mostrarToast("Não foi possível salvar. Tente novamente.", "erro");
+  } finally {
+    botao.disabled = false;
   }
 });
-
