@@ -6,8 +6,9 @@ import {
 
 const PAGINAS_PERMITIDAS = new Set([
   "index.html", "vistoria.html", "estoque.html", "promocoes.html",
-  "produtos.html", "caixa.html", "configuracoes.html", "gerente.html", "graficos.html",
+  "produtos.html", "configuracoes.html", "graficos.html",
   "cozinha.html", "movimentacoes.html", "validade-doces.html",
+  "bebidas.html", "ofertas-padaria.html", "perdas.html", "previsao.html",
 ]);
 
 function obterDestino() {
