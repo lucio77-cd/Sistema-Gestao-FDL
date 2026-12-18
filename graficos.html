@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
-<title>Gráficos — Controle de Bebidas</title>
+<title>Vencimentos — Gestão FDL</title>
 <link rel="stylesheet" href="css/styles.css" />
 <style>
 .chips-filtros-grafico{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.4rem}
@@ -23,35 +23,87 @@
   <div class="topo-sub" id="nome-estabelecimento">Carregando…</div>
 </header>
 <main>
-  <h1>Vendas</h1>
-  <p class="legenda">Acompanhe as unidades vendidas por dia e os produtos com maior saída, usando os registros reais do Caixa.</p>
+  <h1>Vencimentos</h1>
+  <p class="legenda">Cada gráfico responde a uma pergunta sobre validade: o que vai vencer, o que já virou perda e o que sobra. Usa os lotes de bebidas, a prateleira, as ofertas da padaria e as baixas registradas como vendido ou vencido.</p>
+  <p id="aviso-vencimentos" class="mensagem-vazio" hidden></p>
+
   <section class="painel">
-    <label for="filtro-periodo-vendas">Período da análise</label>
-    <select id="filtro-periodo-vendas">
-      <option value="7">Últimos 7 dias</option>
-      <option value="30" selected>Últimos 30 dias</option>
-      <option value="90">Últimos 90 dias</option>
+    <p class="doces-sobretitulo">PERGUNTA CENTRAL</p>
+    <h2>O que vai vencer nos próximos dias, e quanto?</h2>
+    <p class="legenda">Unidades de lotes ativos (bebidas e prateleira) por dia de vencimento. A primeira barra reúne o que já venceu e ainda não teve baixa.</p>
+    <label for="filtro-janela-vencer">Olhar para os próximos</label>
+    <select id="filtro-janela-vencer">
+      <option value="7">7 dias</option>
+      <option value="15">15 dias</option>
+      <option value="30" selected>30 dias</option>
+      <option value="90">90 dias</option>
     </select>
+    <div class="stock-resumo-grid">
+      <div class="painel"><span>Unidades a vencer</span><strong id="total-a-vencer">—</strong></div>
+      <div class="painel"><span>Já vencidas sem baixa</span><strong id="total-vencidas-pendentes">—</strong></div>
+      <div class="painel"><span>Custo em risco</span><strong id="custo-em-risco">—</strong></div>
+    </div>
+    <div style="height:280px;position:relative"><canvas id="grafico-vencer-dia"></canvas></div>
+    <p id="sem-vencer-dia" class="mensagem-vazio" hidden>Nenhum lote ativo vence neste período.</p>
   </section>
-  <div class="stock-resumo-grid">
-    <div class="painel"><span>Unidades vendidas</span><strong id="total-vendido">—</strong></div>
-    <div class="painel"><span>Produtos vendidos</span><strong id="produtos-vendidos">—</strong></div>
-    <div class="painel"><span>Dias com vendas</span><strong id="dias-com-vendas">—</strong></div>
-  </div>
+
   <section class="painel">
-    <h2>Vendas por dia</h2>
-    <p class="legenda">Quantidade de unidades registradas como venda em cada dia.</p>
-    <div style="height:260px;position:relative"><canvas id="grafico-vendas-dia"></canvas></div>
-    <p id="sem-vendas-dia" class="mensagem-vazio" hidden>Nenhuma venda registrada neste período.</p>
+    <p class="doces-sobretitulo">PERGUNTA CENTRAL</p>
+    <h2>Quais produtos preciso resolver primeiro?</h2>
+    <p class="legenda">Os 10 produtos com mais unidades vencidas ou vencendo na janela escolhida acima. Dá para decidir o que vai para promoção ou para a frente da prateleira.</p>
+    <div id="area-vencer-produtos" style="height:320px;position:relative"><canvas id="grafico-vencer-produtos"></canvas></div>
+    <p id="sem-vencer-produtos" class="mensagem-vazio" hidden>Nenhum produto vencendo neste período.</p>
   </section>
+
   <section class="painel">
-    <h2>Produtos mais vendidos</h2>
-    <p class="legenda">Ranking por quantidade de unidades vendidas no período.</p>
-    <div id="area-grafico-produtos" style="height:320px;position:relative"><canvas id="grafico-produtos-vendidos"></canvas></div>
-    <p id="sem-vendas-produtos" class="mensagem-vazio" hidden>Nenhum produto vendido neste período.</p>
+    <label for="filtro-periodo-perdas">Período do histórico de perdas</label>
+    <select id="filtro-periodo-perdas">
+      <option value="90">Últimos 90 dias</option>
+      <option value="180" selected>Últimos 6 meses</option>
+      <option value="365">Último ano</option>
+    </select>
+    <p class="legenda">Vale para os 4 gráficos seguintes, que usam as baixas já registradas como vendido ou vencido.</p>
+    <div class="stock-resumo-grid">
+      <div class="painel"><span>Perdido por vencimento</span><strong id="total-perdido-valor">—</strong></div>
+      <div class="painel"><span>Unidades vencidas</span><strong id="total-perdido-unidades">—</strong></div>
+      <div class="painel"><span>Perda sobre as saídas</span><strong id="taxa-perda">—</strong></div>
+    </div>
+  </section>
+
+  <section class="painel">
+    <p class="doces-sobretitulo">PERGUNTA CENTRAL</p>
+    <h2>Estamos perdendo menos dinheiro com vencimento a cada mês?</h2>
+    <p class="legenda">Valor perdido por mês (quantidade × preço de custo das baixas "vencido"). Produto sem custo cadastrado entra como R$ 0,00.</p>
+    <div style="height:260px;position:relative"><canvas id="grafico-perda-mes"></canvas></div>
+    <p id="sem-perda-mes" class="mensagem-vazio" hidden>Nenhuma perda por vencimento registrada neste período.</p>
+  </section>
+
+  <section class="painel">
+    <p class="doces-sobretitulo">PERGUNTA CENTRAL</p>
+    <h2>Quais produtos mais viram perda?</h2>
+    <p class="legenda">Ranking das unidades vencidas no período. Toque na barra para ver também o valor perdido. Quem aparece sempre aqui provavelmente está sendo comprado demais.</p>
+    <div id="area-perda-produtos" style="height:320px;position:relative"><canvas id="grafico-perda-produtos"></canvas></div>
+    <p id="sem-perda-produtos" class="mensagem-vazio" hidden>Nenhum produto vencido neste período.</p>
+  </section>
+
+  <section class="painel">
+    <p class="doces-sobretitulo">PERGUNTA CENTRAL</p>
+    <h2>De cada produto que sai, quanto é vendido e quanto vence?</h2>
+    <p class="legenda">Para os produtos que já tiveram perda: unidades vendidas contra unidades vencidas. Quanto maior a parte vermelha, mais urgente reduzir a compra ou fazer promoção antes do prazo.</p>
+    <div id="area-vendido-vencido" style="height:320px;position:relative"><canvas id="grafico-vendido-vencido"></canvas></div>
+    <p id="sem-vendido-vencido" class="mensagem-vazio" hidden>Nenhum produto com perda neste período.</p>
+  </section>
+
+  <section class="painel">
+    <p class="doces-sobretitulo">PERGUNTA CENTRAL</p>
+    <h2>Quanto da produção da padaria sobra?</h2>
+    <p class="legenda">Percentual de sobra por produto, nas ofertas em que a quantidade produzida foi informada. Ajuda a decidir quanto vale a pena produzir.</p>
+    <div id="area-sobra-padaria" style="height:300px;position:relative"><canvas id="grafico-sobra-padaria"></canvas></div>
+    <p id="sem-sobra-padaria" class="mensagem-vazio" hidden>Nenhuma oferta com quantidade produzida neste período.</p>
   </section>
   <section class="painel" id="painel-historico-vistorias">
-    <h2>Histórico do estoque</h2>
+    <p class="doces-sobretitulo">PERGUNTA CENTRAL</p>
+    <h2>Como o estoque deste produto evoluiu a cada contagem?</h2>
     <p class="legenda">Veja a evolução do estoque a cada produto salvo. Filtre por período, tipo, embalagem e produto; Geladeira e Parte seca aparecem separadas.</p>
     <div class="stock-form-grid">
       <div>
@@ -78,7 +130,8 @@
     <p id="sem-historico-vistorias" class="mensagem-vazio" hidden>Nenhuma vistoria finalizada encontrada para este produto.</p>
   </section>
   <section class="painel" id="painel-grafico-estoque-gerente">
-    <h2>Estoque para enviar ao gerente</h2>
+    <p class="doces-sobretitulo">PERGUNTA CENTRAL</p>
+    <h2>O que tem em estoque agora para mostrar ao gerente?</h2>
     <p class="legenda">Visualização em barras com os mesmos filtros da lista do WhatsApp. O gráfico mostra somente produtos ativos com saldo maior que zero.</p>
     <div class="stock-form-grid">
       <div>
@@ -104,7 +157,7 @@
     <p id="sem-grafico-estoque-gerente" class="mensagem-vazio" hidden>Nenhum produto com saldo corresponde aos filtros selecionados.</p>
     <button type="button" class="btn" id="btn-baixar-grafico-estoque" disabled>Baixar gráfico em PNG</button>
   </section>
-  <p class="legenda">Importante: estes gráficos usam somente vendas registradas pelo Caixa. O Caixa grava o local de cada venda (geladeira ou parte seca), mas estes gráficos ainda somam os dois locais, sem separar as vendas por local. A vistoria física não é contabilizada como venda. Este relatório mostra unidades, não faturamento, pois o registro atual de venda não grava o preço efetivamente cobrado.</p>
+  <p class="legenda">Importante: os gráficos de vencimento usam os lotes ativos e as baixas "vendido" e "vencido" da prateleira e das bebidas. Lotes de bebidas apenas encerrados (sem baixa) não entram nas perdas. O custo em risco usa o preço de custo cadastrado em Produtos.</p>
 </main>
 <nav class="tabbar" aria-label="Navegação principal">
     <a href="index.html" class="tabbar-item" data-pagina="dashboard">

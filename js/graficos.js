@@ -1,15 +1,18 @@
 import { db } from "./firebase-config.js";
 import { protegerPagina } from "./auth-guard.js";
 import { iniciarNavegacao } from "./nav.js";
+import { formatarMoeda } from "./status.js";
 import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { OPCOES_CATEGORIA, OPCOES_EMBALAGEM, CHAVE_SEM_VALOR, chaveOpcao, rotuloPadronizado } from "./opcoes-produto.js";
 
 iniciarNavegacao();
 
-const filtroPeriodo = document.getElementById("filtro-periodo-vendas");
-let movimentosVenda = [];
-let chartDia = null;
-let chartProdutos = null;
+const $ = id => document.getElementById(id);
+const COR = { vencido: "#c0453a", atencao: "#d9902f", bebida: "#3478b8", prateleira: "#3a9a8a", vendido: "#4a9a5c", padaria: "#8a63b8" };
+const GRADE = "rgba(128,128,128,.22)";
+const charts = {};
+const dados = { lotes: [], doces: [], saidas: [], ofertas: [] };
+
 let sessoesHistorico = [];
 let contagensHistorico = [];
 let movimentosHistoricoEstoque = [];
@@ -22,51 +25,36 @@ let chartEstoqueGerente = null;
 const filtrosEstoqueGrafico = { categoria: new Set(), embalagem: new Set() };
 
 protegerPagina(async ({ estabelecimento }) => {
-  document.getElementById("nome-estabelecimento").textContent = estabelecimento.nome;
+  $("nome-estabelecimento").textContent = estabelecimento.nome;
+  await carregarVencimentos(estabelecimento.id);
+
+  // O histórico das vistorias é complementar. Se as coleções históricas não
+  // estiverem acessíveis, os gráficos de vencimento continuam funcionando.
   try {
-    const snap = await getDocs(query(
-      collection(db, "movimentosEstoque"),
-      where("estabelecimentoId", "==", estabelecimento.id)
-    ));
-    movimentosVenda = snap.docs
-      .map(d => ({ id: d.id, ...d.data() }))
-      .filter(m => m.tipo === "venda" && (m.registradoEm || m.criadoEm));
-    renderizarGraficos();
-
-    // O histórico das vistorias é complementar ao relatório de vendas.
-    // Se as coleções históricas não estiverem acessíveis, os gráficos de vendas continuam funcionando.
-    try {
-      const [sessoesSnap, contagensSnap, produtosSnap, movimentosSnap] = await Promise.all([
-        getDocs(query(collection(db, "vistoriasEstoque"), where("estabelecimentoId", "==", estabelecimento.id))),
-        getDocs(query(collection(db, "contagensEstoque"), where("estabelecimentoId", "==", estabelecimento.id))),
-        getDocs(query(collection(db, "produtos"), where("estabelecimentoId", "==", estabelecimento.id))),
-        getDocs(query(collection(db, "movimentosEstoque"), where("estabelecimentoId", "==", estabelecimento.id)))
-      ]);
-      sessoesHistorico = sessoesSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-        .filter(s => s.status === "finalizada");
-      contagensHistorico = contagensSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-      movimentosHistoricoEstoque = movimentosSnap.docs.map(d => ({ id:d.id, ...d.data() }))
-        .filter(m => m.tipo === "contagem" && m.origem === "estoque-produto");
-      produtosHistorico = produtosSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-      iniciarHistoricoVistorias();
-    } catch (erroHistorico) {
-      console.error("Não foi possível carregar o histórico das vistorias:", erroHistorico);
-      document.getElementById("resumo-historico-vistorias").textContent =
-        "Histórico indisponível. Verifique as permissões de leitura de vistoriasEstoque, contagensEstoque e produtos no Firestore.";
-      document.getElementById("area-grafico-historico-vistorias").hidden = true;
-    }
-
-    await carregarEstoqueParaGrafico(estabelecimento.id);
-  } catch (erro) {
-    console.error(erro);
-    document.getElementById("sem-vendas-dia").hidden = false;
-    document.getElementById("sem-vendas-dia").textContent = "Não foi possível carregar as vendas. Verifique as permissões do Firestore.";
-    document.getElementById("sem-vendas-produtos").hidden = false;
-    document.getElementById("sem-vendas-produtos").textContent = "Os gráficos não puderam ser carregados.";
+    const [sessoesSnap, contagensSnap, produtosSnap, movimentosSnap] = await Promise.all([
+      getDocs(query(collection(db, "vistoriasEstoque"), where("estabelecimentoId", "==", estabelecimento.id))),
+      getDocs(query(collection(db, "contagensEstoque"), where("estabelecimentoId", "==", estabelecimento.id))),
+      getDocs(query(collection(db, "produtos"), where("estabelecimentoId", "==", estabelecimento.id))),
+      getDocs(query(collection(db, "movimentosEstoque"), where("estabelecimentoId", "==", estabelecimento.id)))
+    ]);
+    sessoesHistorico = sessoesSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(s => s.status === "finalizada");
+    contagensHistorico = contagensSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    movimentosHistoricoEstoque = movimentosSnap.docs.map(d => ({ id:d.id, ...d.data() }))
+      .filter(m => m.tipo === "contagem" && m.origem === "estoque-produto");
+    produtosHistorico = produtosSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    iniciarHistoricoVistorias();
+  } catch (erroHistorico) {
+    console.error("Não foi possível carregar o histórico das vistorias:", erroHistorico);
+    $("resumo-historico-vistorias").textContent =
+      "Histórico indisponível. Verifique as permissões de leitura de vistoriasEstoque, contagensEstoque e produtos no Firestore.";
+    $("area-grafico-historico-vistorias").hidden = true;
   }
+
+  await carregarEstoqueParaGrafico(estabelecimento.id);
 });
 
-filtroPeriodo.addEventListener("change", renderizarGraficos);
+// ---------- Utilidades ----------
 
 function dataDoMovimento(m) {
   const valor = m.registradoEm || m.criadoEm;
@@ -79,90 +67,285 @@ function dataDoMovimento(m) {
   return null;
 }
 
-function chaveDia(data) {
-  return [data.getFullYear(), String(data.getMonth() + 1).padStart(2, "0"), String(data.getDate()).padStart(2, "0")].join("-");
+function inicioDoDia(data = new Date()) {
+  const d = new Date(data);
+  d.setHours(0, 0, 0, 0);
+  return d;
 }
 
-function renderizarGraficos() {
-  const dias = Number(filtroPeriodo.value) || 30;
-  const hoje = new Date();
-  hoje.setHours(23, 59, 59, 999);
-  const inicio = new Date();
-  inicio.setHours(0, 0, 0, 0);
-  inicio.setDate(inicio.getDate() - (dias - 1));
+function lerDia(texto) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(texto || ""))) return null;
+  const [a, m, d] = texto.split("-").map(Number);
+  return new Date(a, m - 1, d);
+}
 
-  const vendas = movimentosVenda.map(m => ({ ...m, data: dataDoMovimento(m) }))
-    .filter(m => m.data && m.data >= inicio && m.data <= hoje)
-    .map(m => ({ ...m, quantidade: Math.max(0, Number(m.quantidade ?? Math.abs(m.delta)) || 0) }))
-    .filter(m => m.quantidade > 0);
+function diasAte(texto, hoje) {
+  const d = lerDia(texto);
+  return d ? Math.round((d - hoje) / 86400000) : null;
+}
 
-  const porDia = new Map();
-  const porProduto = new Map();
-  for (let i = 0; i < dias; i++) {
-    const data = new Date(inicio);
-    data.setDate(inicio.getDate() + i);
-    porDia.set(chaveDia(data), { data, quantidade: 0 });
+function corTexto() {
+  return getComputedStyle(document.body).color;
+}
+
+// Eixo com cores que acompanham o tema claro/escuro da página.
+function eixo(extra = {}) {
+  return { ...extra, grid: { color: GRADE }, ticks: { color: corTexto(), ...(extra.ticks || {}) } };
+}
+
+function legenda(posicao = "bottom") {
+  return { display: true, position: posicao, labels: { color: corTexto() } };
+}
+
+// Desenha (ou esconde, se config for nulo) um gráfico dentro da área do canvas.
+function desenhar(id, vazioId, config, altura) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+  const canvas = $(id);
+  const area = canvas.parentElement;
+  const vazio = $(vazioId);
+  if (!config) {
+    canvas.hidden = true;
+    area.style.height = "auto";
+    vazio.hidden = false;
+    return;
   }
-  vendas.forEach(m => {
-    const dia = chaveDia(m.data);
-    if (porDia.has(dia)) porDia.get(dia).quantidade += m.quantidade;
-    const nome = String(m.produtoNome || "Produto sem nome");
-    porProduto.set(nome, (porProduto.get(nome) || 0) + m.quantidade);
+  canvas.hidden = false;
+  vazio.hidden = true;
+  if (altura) area.style.height = altura + "px";
+  charts[id] = new Chart(canvas, config);
+}
+
+function topo10(mapa, ordenar) {
+  return [...mapa.entries()].map(([nome, v]) => ({ nome, ...v }))
+    .sort(ordenar).slice(0, 10);
+}
+
+// ---------- Carregamento ----------
+
+async function carregarVencimentos(estabelecimentoId) {
+  const colecoes = ["lotes", "docesValidade", "saidas", "ofertasPadaria"];
+  const resultados = await Promise.allSettled(colecoes.map(nome =>
+    getDocs(query(collection(db, nome), where("estabelecimentoId", "==", estabelecimentoId)))
+  ));
+  const falhas = [];
+  const linhas = resultados.map((r, i) => {
+    if (r.status === "fulfilled") return r.value.docs.map(d => ({ id: d.id, ...d.data() }));
+    console.error("Falha ao carregar " + colecoes[i] + ":", r.reason);
+    falhas.push(colecoes[i]);
+    return [];
   });
-
-  const total = vendas.reduce((s, m) => s + m.quantidade, 0);
-  document.getElementById("total-vendido").textContent = String(total);
-  document.getElementById("produtos-vendidos").textContent = String(porProduto.size);
-  document.getElementById("dias-com-vendas").textContent = String([...porDia.values()].filter(d => d.quantidade > 0).length);
-
-  const diasOrdenados = [...porDia.values()];
-  const labelsDia = diasOrdenados.map(d => d.data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }));
-  const valoresDia = diasOrdenados.map(d => d.quantidade);
-  const canvasDia = document.getElementById("grafico-vendas-dia");
-  const semDia = document.getElementById("sem-vendas-dia");
-  if (chartDia) { chartDia.destroy(); chartDia = null; }
-  if (total === 0) {
-    canvasDia.hidden = true;
-    semDia.hidden = false;
-  } else {
-    canvasDia.hidden = false;
-    semDia.hidden = true;
-    chartDia = new Chart(canvasDia, {
-      type: "bar",
-      data: { labels: labelsDia, datasets: [{ label: "Unidades vendidas", data: valoresDia, borderRadius: 4 }] },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.parsed.y} unidade(s)` } } },
-        scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { maxTicksLimit: 8, maxRotation: 0, minRotation: 0 } } }
-      }
-    });
+  dados.lotes = linhas[0];
+  dados.doces = linhas[1].filter(d => d.tipoControle !== "padaria");
+  dados.saidas = linhas[2];
+  dados.ofertas = linhas[3];
+  if (falhas.length) {
+    const aviso = $("aviso-vencimentos");
+    aviso.hidden = false;
+    aviso.textContent = "Alguns dados não carregaram (" + falhas.join(", ") + "). Verifique as permissões do Firestore; os gráficos mostram só o que foi lido.";
   }
+  $("filtro-janela-vencer").addEventListener("change", renderizarAVencer);
+  $("filtro-periodo-perdas").addEventListener("change", renderizarPerdas);
+  renderizarAVencer();
+  renderizarPerdas();
+}
 
-  const top = [...porProduto.entries()].map(([nome, quantidade]) => ({ nome, quantidade }))
-    .sort((a, b) => b.quantidade - a.quantidade || a.nome.localeCompare(b.nome, "pt-BR"))
-    .slice(0, 10);
-  const canvasProdutos = document.getElementById("grafico-produtos-vendidos");
-  const areaProdutos = document.getElementById("area-grafico-produtos");
-  const semProdutos = document.getElementById("sem-vendas-produtos");
-  if (chartProdutos) { chartProdutos.destroy(); chartProdutos = null; }
-  if (!top.length) {
-    canvasProdutos.hidden = true;
-    areaProdutos.style.height = "auto";
-    semProdutos.hidden = false;
-  } else {
-    canvasProdutos.hidden = false;
-    semProdutos.hidden = true;
-    areaProdutos.style.height = `${Math.max(260, top.length * 38)}px`;
-    chartProdutos = new Chart(canvasProdutos, {
-      type: "bar",
-      data: { labels: top.map(p => p.nome), datasets: [{ label: "Unidades vendidas", data: top.map(p => p.quantidade), borderRadius: 4 }] },
-      options: {
-        indexAxis: "y", responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.parsed.x} unidade(s)` } } },
-        scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { ticks: { autoSkip: false } } }
-      }
-    });
+// Lotes ativos de bebidas e de prateleira, em um formato único.
+function itensAtivos() {
+  const bebidas = dados.lotes
+    .filter(l => !l.encerrado && Number(l.quantidade) > 0)
+    .map(l => ({ origem: "Bebidas", nome: String(l.produtoNome || "Bebida"), quantidade: Number(l.quantidade), vencimento: l.dataVencimento, custo: Number(l.precoCusto) || 0 }));
+  const prateleira = dados.doces
+    .filter(d => d.ativo !== false && Number(d.quantidade) > 0)
+    .map(d => ({ origem: "Prateleira", nome: String(d.nome || "Produto"), quantidade: Number(d.quantidade), vencimento: d.dataVencimento, custo: 0 }));
+  return [...bebidas, ...prateleira];
+}
+
+// ---------- 1 e 2: o que vai vencer ----------
+
+function renderizarAVencer() {
+  const janela = Number($("filtro-janela-vencer").value) || 30;
+  const hoje = inicioDoDia();
+  const itens = itensAtivos()
+    .map(i => ({ ...i, dias: diasAte(i.vencimento, hoje) }))
+    .filter(i => i.dias !== null && i.dias <= janela - 1);
+
+  const vencidos = itens.filter(i => i.dias < 0);
+  const aVencer = itens.filter(i => i.dias >= 0);
+  const soma = lista => lista.reduce((s, i) => s + i.quantidade, 0);
+  $("total-a-vencer").textContent = String(soma(aVencer));
+  $("total-vencidas-pendentes").textContent = String(soma(vencidos));
+  $("custo-em-risco").textContent = formatarMoeda(itens.reduce((s, i) => s + i.quantidade * i.custo, 0));
+
+  // Gráfico 1: unidades por dia de vencimento, separadas por origem.
+  const rotulos = ["Já vencidos"];
+  for (let i = 0; i < janela; i++) {
+    const d = new Date(hoje);
+    d.setDate(d.getDate() + i);
+    rotulos.push(d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }));
   }
+  const serie = origem => {
+    const valores = new Array(janela + 1).fill(0);
+    itens.filter(i => i.origem === origem).forEach(i => { valores[i.dias < 0 ? 0 : i.dias + 1] += i.quantidade; });
+    return valores;
+  };
+  desenhar("grafico-vencer-dia", "sem-vencer-dia", itens.length ? {
+    type: "bar",
+    data: { labels: rotulos, datasets: [
+      { label: "Bebidas", data: serie("Bebidas"), backgroundColor: COR.bebida, borderRadius: 3 },
+      { label: "Prateleira", data: serie("Prateleira"), backgroundColor: COR.prateleira, borderRadius: 3 }
+    ] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: legenda(), tooltip: { callbacks: { label: ctx => ctx.dataset.label + ": " + ctx.parsed.y + " un." } } },
+      scales: { x: eixo({ stacked: true, ticks: { maxTicksLimit: 9, maxRotation: 0, minRotation: 0 } }), y: eixo({ stacked: true, beginAtZero: true, ticks: { precision: 0 } }) }
+    }
+  } : null, 280);
+
+  // Gráfico 2: produtos que pedem ação primeiro (vencidos + a vencer na janela).
+  const porProduto = new Map();
+  itens.forEach(i => {
+    const atual = porProduto.get(i.nome) || { vencido: 0, avencer: 0 };
+    if (i.dias < 0) atual.vencido += i.quantidade; else atual.avencer += i.quantidade;
+    porProduto.set(i.nome, atual);
+  });
+  const top = topo10(porProduto, (a, b) => (b.vencido + b.avencer) - (a.vencido + a.avencer) || a.nome.localeCompare(b.nome, "pt-BR"));
+  desenhar("grafico-vencer-produtos", "sem-vencer-produtos", top.length ? {
+    type: "bar",
+    data: { labels: top.map(p => p.nome), datasets: [
+      { label: "Já vencidos", data: top.map(p => p.vencido), backgroundColor: COR.vencido, borderRadius: 3 },
+      { label: "Vai vencer", data: top.map(p => p.avencer), backgroundColor: COR.atencao, borderRadius: 3 }
+    ] },
+    options: {
+      indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      plugins: { legend: legenda(), tooltip: { callbacks: { label: ctx => ctx.dataset.label + ": " + ctx.parsed.x + " un." } } },
+      scales: { x: eixo({ stacked: true, beginAtZero: true, ticks: { precision: 0 } }), y: eixo({ stacked: true, ticks: { autoSkip: false } }) }
+    }
+  } : null, Math.max(260, top.length * 40));
+}
+
+// ---------- 3 a 6: perdas, vendido x vencido e sobra da padaria ----------
+
+function valorDaSaida(s) {
+  return Number(s.valor) || (Number(s.quantidade) || 0) * (Number(s.precoCusto) || 0);
+}
+
+function renderizarPerdas() {
+  const dias = Number($("filtro-periodo-perdas").value) || 180;
+  const hoje = inicioDoDia();
+  const inicio = new Date(hoje);
+  inicio.setDate(inicio.getDate() - (dias - 1));
+  const fim = new Date(hoje);
+  fim.setHours(23, 59, 59, 999);
+
+  const saidas = dados.saidas.map(s => ({ ...s, data: dataDoMovimento(s), quantidade: Number(s.quantidade) || 0 }))
+    .filter(s => s.data && s.data >= inicio && s.data <= fim && s.quantidade > 0);
+  const vencidas = saidas.filter(s => s.motivo === "vencido");
+  const vendidas = saidas.filter(s => s.motivo === "vendido");
+
+  const valorTotal = vencidas.reduce((t, s) => t + valorDaSaida(s), 0);
+  const unidadesVencidas = vencidas.reduce((t, s) => t + s.quantidade, 0);
+  const unidadesVendidas = vendidas.reduce((t, s) => t + s.quantidade, 0);
+  const totalSaidas = unidadesVencidas + unidadesVendidas;
+  $("total-perdido-valor").textContent = formatarMoeda(valorTotal);
+  $("total-perdido-unidades").textContent = String(unidadesVencidas);
+  $("taxa-perda").textContent = totalSaidas ? Math.round(unidadesVencidas / totalSaidas * 100) + "%" : "—";
+
+  // Gráfico 3: valor perdido por mês.
+  const meses = new Map();
+  const cursor = new Date(inicio.getFullYear(), inicio.getMonth(), 1);
+  while (cursor <= hoje) {
+    meses.set(cursor.getFullYear() + "-" + String(cursor.getMonth() + 1).padStart(2, "0"), { rotulo: cursor.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }), valor: 0, unidades: 0 });
+    cursor.setMonth(cursor.getMonth() + 1);
+  }
+  vencidas.forEach(s => {
+    const m = meses.get(s.data.getFullYear() + "-" + String(s.data.getMonth() + 1).padStart(2, "0"));
+    if (m) { m.valor += valorDaSaida(s); m.unidades += s.quantidade; }
+  });
+  const listaMeses = [...meses.values()];
+  desenhar("grafico-perda-mes", "sem-perda-mes", vencidas.length ? {
+    type: "bar",
+    data: { labels: listaMeses.map(m => m.rotulo), datasets: [{ label: "Perda (R$)", data: listaMeses.map(m => Math.round(m.valor * 100) / 100), backgroundColor: COR.vencido, borderRadius: 4 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => formatarMoeda(ctx.parsed.y) + " · " + listaMeses[ctx.dataIndex].unidades + " un." } } },
+      scales: { x: eixo(), y: eixo({ beginAtZero: true, ticks: { callback: v => formatarMoeda(v) } }) }
+    }
+  } : null, 260);
+
+  // Gráfico 4: produtos que mais vencem.
+  const perdaPorProduto = new Map();
+  vencidas.forEach(s => {
+    const nome = String(s.produtoNome || "Produto sem nome");
+    const atual = perdaPorProduto.get(nome) || { unidades: 0, valor: 0 };
+    atual.unidades += s.quantidade;
+    atual.valor += valorDaSaida(s);
+    perdaPorProduto.set(nome, atual);
+  });
+  const topPerdas = topo10(perdaPorProduto, (a, b) => b.unidades - a.unidades || b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"));
+  desenhar("grafico-perda-produtos", "sem-perda-produtos", topPerdas.length ? {
+    type: "bar",
+    data: { labels: topPerdas.map(p => p.nome), datasets: [{ label: "Unidades vencidas", data: topPerdas.map(p => p.unidades), backgroundColor: COR.vencido, borderRadius: 4 }] },
+    options: {
+      indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ctx.parsed.x + " un. · " + formatarMoeda(topPerdas[ctx.dataIndex].valor) } } },
+      scales: { x: eixo({ beginAtZero: true, ticks: { precision: 0 } }), y: eixo({ ticks: { autoSkip: false } }) }
+    }
+  } : null, Math.max(260, topPerdas.length * 38));
+
+  // Gráfico 5: vendido x vencido por produto (só quem teve perda).
+  const saidasPorProduto = new Map();
+  saidas.forEach(s => {
+    const nome = String(s.produtoNome || "Produto sem nome");
+    const atual = saidasPorProduto.get(nome) || { vendido: 0, vencido: 0 };
+    if (s.motivo === "vencido") atual.vencido += s.quantidade; else if (s.motivo === "vendido") atual.vendido += s.quantidade;
+    saidasPorProduto.set(nome, atual);
+  });
+  const comPerda = new Map([...saidasPorProduto].filter(([, v]) => v.vencido > 0));
+  const topComparacao = topo10(comPerda, (a, b) => b.vencido - a.vencido || a.nome.localeCompare(b.nome, "pt-BR"));
+  desenhar("grafico-vendido-vencido", "sem-vendido-vencido", topComparacao.length ? {
+    type: "bar",
+    data: { labels: topComparacao.map(p => p.nome), datasets: [
+      { label: "Vendido", data: topComparacao.map(p => p.vendido), backgroundColor: COR.vendido, borderRadius: 3 },
+      { label: "Vencido", data: topComparacao.map(p => p.vencido), backgroundColor: COR.vencido, borderRadius: 3 }
+    ] },
+    options: {
+      indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: legenda(),
+        tooltip: { callbacks: {
+          label: ctx => ctx.dataset.label + ": " + ctx.parsed.x + " un.",
+          afterBody: items => {
+            const p = topComparacao[items[0].dataIndex];
+            return "Perda: " + Math.round(p.vencido / (p.vendido + p.vencido) * 100) + "% das saídas";
+          }
+        } }
+      },
+      scales: { x: eixo({ stacked: true, beginAtZero: true, ticks: { precision: 0 } }), y: eixo({ stacked: true, ticks: { autoSkip: false } }) }
+    }
+  } : null, Math.max(260, topComparacao.length * 40));
+
+  // Gráfico 6: sobra da produção da padaria.
+  const porOferta = new Map();
+  dados.ofertas.forEach(o => {
+    const venc = lerDia(o.dataVencimento);
+    const produzida = Number(o.quantidadeProduzida);
+    if (!venc || venc < inicio || venc > fim || !(produzida >= 1)) return;
+    const nome = String(o.produtoNome || "Produto");
+    const atual = porOferta.get(nome) || { produzida: 0, sobra: 0 };
+    atual.produzida += produzida;
+    atual.sobra += Number(o.quantidade) || 0;
+    porOferta.set(nome, atual);
+  });
+  const topSobra = topo10(porOferta, (a, b) => (b.sobra / b.produzida) - (a.sobra / a.produzida) || a.nome.localeCompare(b.nome, "pt-BR"));
+  desenhar("grafico-sobra-padaria", "sem-sobra-padaria", topSobra.length ? {
+    type: "bar",
+    data: { labels: topSobra.map(p => p.nome), datasets: [{ label: "Sobra (%)", data: topSobra.map(p => Math.round(p.sobra / p.produzida * 100)), backgroundColor: COR.padaria, borderRadius: 4 }] },
+    options: {
+      indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ctx.parsed.x + "% · " + topSobra[ctx.dataIndex].sobra + " de " + topSobra[ctx.dataIndex].produzida + " un. sobraram" } } },
+      scales: { x: eixo({ beginAtZero: true, max: 100, ticks: { callback: v => v + "%" } }), y: eixo({ ticks: { autoSkip: false } }) }
+    }
+  } : null, Math.max(240, topSobra.length * 38));
 }
 
 
