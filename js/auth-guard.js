@@ -43,6 +43,9 @@ export function protegerPagina(callback) {
     try {
       const estabelecimento = await obterEstabelecimento(user.uid);
       await callback({ user, estabelecimento });
+      // Aviso de novidades (só nas 3 primeiras entradas de cada aparelho).
+      // Carregado sob demanda e nunca atrapalha a página se falhar.
+      import("./novidades.js").then(m => m.mostrarNovidades()).catch(() => {});
     } catch (erro) {
       console.error("Falha ao carregar a página:", erro);
       mostrarErroCarregamento(erro);
