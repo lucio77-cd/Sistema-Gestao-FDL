@@ -80,7 +80,9 @@ async function carregar(estabelecimentoId) {
 
   function renderizar() {
     const periodo = document.getElementById("perdas-periodo").value;
-    const visiveis = perdas.filter((p) => dentroDoPeriodo(p, periodo));
+    const termo = String(document.getElementById("perdas-busca").value || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+    const semAcento = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+    const visiveis = perdas.filter((p) => dentroDoPeriodo(p, periodo) && (!termo || semAcento(p.produtoNome).includes(termo)));
 
     const total = visiveis.reduce((soma, p) => soma + (Number(p.valor) || (Number(p.quantidade) || 0) * (Number(p.precoCusto) || 0)), 0);
     document.getElementById("total-perdido").textContent = formatarMoeda(total);
@@ -114,5 +116,6 @@ async function carregar(estabelecimentoId) {
   }
 
   document.getElementById("perdas-periodo").addEventListener("change", renderizar);
+  document.getElementById("perdas-busca").addEventListener("input", renderizar);
   renderizar();
 }

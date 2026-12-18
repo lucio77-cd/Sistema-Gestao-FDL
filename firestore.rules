@@ -215,7 +215,8 @@ service cloud.firestore {
         ])
         && loteValido(request.resource.data)
         && produtoDoEstabelecimento(request.resource.data.produtoId, request.resource.data.estabelecimentoId);
-      allow delete: if false;
+      // Permite apagar lançamentos errados; vendas e perdas ficam em "saidas".
+      allow delete: if donoDosDados(resource.data);
     }
 
     // =========================================================
@@ -426,8 +427,8 @@ service cloud.firestore {
         ])
         && doceValidadeValido(request.resource.data);
 
-      // Mantém histórico: o lote é encerrado, não apagado.
-      allow delete: if false;
+      // Permite apagar lançamentos errados; vendas e perdas ficam em "saidas".
+      allow delete: if donoDosDados(resource.data);
     }
 
     // =========================================================

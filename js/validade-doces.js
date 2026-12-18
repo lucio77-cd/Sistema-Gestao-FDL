@@ -5,7 +5,7 @@ import { mostrarToast } from "./toast.js";
 import { calcularStatus, formatarDiasRestantes, seloHtml, escapeHtml, diasAlertaDoLote } from "./status.js";
 import { ehProdutoDePrateleira, CATEGORIA_PRATELEIRA, chaveOpcao } from "./opcoes-produto.js";
 import {
-  collection, query, where, getDocs, addDoc, doc, updateDoc, writeBatch, serverTimestamp
+  collection, query, where, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 iniciarNavegacao();
@@ -141,6 +141,7 @@ function cartao(registro) {
     <div class="doce-card-acoes">
       <button type="button" class="btn-texto" data-acao="editar">Editar</button>
       ${botoesBaixa}
+      <button type="button" class="btn-texto" data-acao="excluir">Excluir</button>
     </div>
   </article>`;
 }
@@ -148,11 +149,17 @@ function cartao(registro) {
 function renderizar() {
   atualizarResumo();
   const filtro = $("doces-filtro").value;
+  const termo = chaveOpcao($("doces-busca").value);
   const filtrados = registros.filter(r => {
+    if (termo && !chaveOpcao(r.nome).includes(termo)) return false;
     if (filtro === "ativos") return r.ativo !== false;
     if (filtro === "encerrados") return r.ativo === false;
     return true;
   });
+  if (!filtrados.length && termo) {
+    lista.innerHTML = '<p class="mensagem-vazio">Nenhum lote encontrado para essa busca.</p>';
+    return;
+  }
   if (!filtrados.length) {
     lista.innerHTML = '<div class="painel estado-vazio"><p>Nenhum lote de prateleira neste filtro.</p><span class="legenda">Cadastre um produto na aba Produtos e depois registre seu vencimento aqui.</span></div>';
     return;
@@ -223,6 +230,17 @@ form.addEventListener("submit", async evento => {
     return;
   }
 
+  // Impede lançar duas vezes o mesmo lote (mesmo produto, quantidade, vencimento e código de lote).
+  const nomeAlvo = produto ? produto.nome : registroLegado.nome;
+  const duplicado = registros.find(r => r.id !== editandoId && r.ativo !== false &&
+    (produto ? r.produtoId === produto.id : r.nome === nomeAlvo) &&
+    Number(r.quantidade) === quantidade && r.dataVencimento === dataVencimento &&
+    String(r.lote || "") === lote);
+  if (duplicado) {
+    mostrarToast("Este lote já está cadastrado (mesmo produto, quantidade e vencimento). Edite o lote existente.", "erro");
+    return;
+  }
+
   salvando = true;
   $("doce-salvar").disabled = true;
   try {
@@ -273,6 +291,7 @@ form.addEventListener("submit", async evento => {
 
 $("doce-cancelar").addEventListener("click", limparFormulario);
 $("doces-filtro").addEventListener("change", renderizar);
+$("doces-busca").addEventListener("input", renderizar);
 
 /**
  * Dá baixa em um lote da prateleira informando o motivo (vendido ou vencido).
@@ -353,6 +372,22 @@ lista.addEventListener("click", async evento => {
 
   if (acao === "vendido" || acao === "vencido") {
     await darBaixa(registro, acao, botao);
+    return;
+  }
+
+  if (acao === "excluir") {
+    if (!window.confirm("Excluir este lote de vez? Use isto para lançamentos errados. Vendas e perdas já registradas não são apagadas.")) return;
+    botao.disabled = true;
+    try {
+      await deleteDoc(doc(db, "docesValidade", id));
+      if (editandoId === id) limparFormulario();
+      mostrarToast("Lote excluído.");
+      await carregarRegistros();
+    } catch (erro) {
+      console.error("Falha ao excluir o lote:", erro);
+      mostrarToast("Não foi possível excluir o lote. Confira as permissões do Firestore.", "erro");
+      botao.disabled = false;
+    }
     return;
   }
 

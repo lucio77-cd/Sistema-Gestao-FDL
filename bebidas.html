@@ -15,14 +15,28 @@
   <section class="painel">
     <h2 id="bebida-form-titulo">Adicionar lote de bebida</h2>
     <form id="form-bebida" class="doces-form">
-      <div class="doces-campo doces-campo--nome"><label for="bebida-produto">Produto</label><select id="bebida-produto" required><option value="">Carregando produtos…</option></select></div>
+      <div class="doces-campo doces-campo--nome"><label for="bebida-produto">Produto</label><select id="bebida-produto" required><option value="">Carregando produtos…</option></select>
+        <small class="legenda">Não achou a bebida? Cadastre em "Novo produto".</small>
+        <details class="doce-novo-produto" id="bebida-novo-produto">
+          <summary>+ Novo produto</summary>
+          <div class="doce-novo-grid">
+            <div class="doces-campo"><label for="bebida-novo-nome">Nome do produto *</label><input id="bebida-novo-nome" type="text" maxlength="160" autocomplete="off" placeholder="Ex.: Coca-Cola"></div>
+            <div class="doces-campo"><label for="bebida-novo-marca">Marca (opcional)</label><input id="bebida-novo-marca" type="text" maxlength="100" autocomplete="off"></div>
+            <div class="doces-campo"><label for="bebida-novo-categoria">Categoria</label><select id="bebida-novo-categoria"></select></div>
+            <div class="doces-campo"><label for="bebida-novo-embalagem">Embalagem (opcional)</label><select id="bebida-novo-embalagem"></select></div>
+            <div class="doces-campo"><label for="bebida-novo-volume">Volume (opcional)</label><select id="bebida-novo-volume"></select></div>
+            <div class="doces-campo"><label for="bebida-novo-custo">Preço de custo (R$)</label><input id="bebida-novo-custo" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 4,50"><small class="legenda">Usado para calcular o valor da perda se vencer.</small></div>
+            <button type="button" class="btn btn-secundario" id="bebida-novo-salvar">Cadastrar e selecionar</button>
+          </div>
+        </details>
+      </div>
       <div class="doces-campo"><label for="bebida-local">Local</label><select id="bebida-local" required><option value="Geladeira">Geladeira</option><option value="Estoque seco">Prateleira / estoque seco</option></select></div>
       <div class="doces-campo"><label for="bebida-quantidade">Quantidade no lote</label><input id="bebida-quantidade" type="number" min="1" max="1000000" step="1" value="1" required></div>
       <div class="doces-campo"><label for="bebida-validade">Data de vencimento</label><input id="bebida-validade" type="date" required></div>
       <div class="doces-form-acoes"><button class="btn" id="bebida-salvar" type="submit">Salvar lote</button><button class="btn btn-secundario" id="bebida-cancelar" type="button" hidden>Cancelar edição</button></div>
     </form>
   </section>
-  <section class="doces-lista-secao"><div class="doces-lista-topo"><div><h2>Lotes de bebidas</h2><p class="legenda">Os vencimentos mais próximos aparecem primeiro.</p></div><select id="bebida-filtro" aria-label="Filtrar lotes"><option value="ativos">Ativos</option><option value="todos">Todos</option><option value="encerrados">Encerrados</option></select></div><div id="bebida-lista"><p class="mensagem-vazio">Carregando lotes…</p></div></section>
+  <section class="doces-lista-secao"><div class="doces-lista-topo"><div><h2>Lotes de bebidas</h2><p class="legenda">Os vencimentos mais próximos aparecem primeiro.</p></div><select id="bebida-filtro" aria-label="Filtrar lotes"><option value="ativos">Ativos</option><option value="todos">Todos</option><option value="encerrados">Encerrados</option></select></div><input id="bebida-busca" type="search" placeholder="Buscar bebida pelo nome…" aria-label="Buscar lote pelo nome do produto" autocomplete="off" style="width:100%;min-height:44px;margin-bottom:.8rem"><div id="bebida-lista"><p class="mensagem-vazio">Carregando lotes…</p></div></section>
 </main>
 <nav class="tabbar" aria-label="Navegação principal">
 <a href="index.html" class="tabbar-item" data-pagina="dashboard"><span>⌂</span><span>Início</span></a>
