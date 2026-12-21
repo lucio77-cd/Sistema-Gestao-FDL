@@ -38,7 +38,8 @@ const SECUNDARIOS = [
   ["perdas.html", "perdas", "Perdas", "perdas"],
   ["produtos.html", "produtos", "Produtos", "produtos"],
   ["graficos.html", "graficos", "Gráficos", "graficos"],
-  ["cozinha.html", "cozinha", "Cozinha", "cozinha"],
+  ["estoque-cozinha.html", "estoque-cozinha", "Estoque da cozinha", "cozinha"],
+  ["cozinha.html", "cozinha", "Contagem da cozinha", "cozinha"],
   ["configuracoes.html", "configuracoes", "Configurações", "configuracoes"]
 ];
 

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Estoque da cozinha — Gestão FDL</title>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/estoque-cozinha.css">
+<meta name="theme-color" content="#171B20">
+<link rel="stylesheet" href="css/theme-dark.css" id="theme-dark-stylesheet" media="not all">
+<script>(function(){try{var p=localStorage.getItem("fdl-theme-preference")||"dark";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.getElementById("theme-dark-stylesheet").media=d?"all":"not all";}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gestão FDL">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body data-pagina-atual="estoque-cozinha">
+<header class="topo"><div class="topo-marca">Gestão FDL</div><div class="topo-sub" id="nome-estabelecimento">Carregando…</div></header>
+<main class="est-main">
+  <div class="est-cabecalho">
+    <div>
+      <p class="doces-sobretitulo">COZINHA</p>
+      <h1>Estoque da cozinha</h1>
+      <p class="legenda">Só para consultar. A contagem é feita e salva em “Contagem da cozinha”.</p>
+    </div>
+    <button type="button" class="btn btn-secundario" id="est-atualizar">↻ Atualizar</button>
+  </div>
+
+  <p class="mensagem-vazio" id="est-carregando">Carregando a última contagem…</p>
+  <section class="painel" id="est-vazio" hidden>
+    <h2 style="margin-top:0">Ainda não há contagem salva</h2>
+    <p class="legenda">Quando a contagem da cozinha for salva, ela aparece aqui.</p>
+  </section>
+
+  <section id="est-atual" hidden>
+    <div class="est-atual-cab">
+      <div>
+        <h2>Última contagem</h2>
+        <p class="est-quando" id="est-quando">—</p>
+      </div>
+      <span class="est-idade" id="est-idade" hidden></span>
+    </div>
+
+    <div class="est-resumo" aria-live="polite">
+      <article><span>Itens contados</span><strong id="est-r-total">—</strong></article>
+      <article class="est-r--ok"><span>Em dia</span><strong id="est-r-ok">—</strong></article>
+      <article class="est-r--baixo"><span>Acabando</span><strong id="est-r-baixo">—</strong></article>
+      <article class="est-r--zerado"><span>Acabou</span><strong id="est-r-zerado">—</strong></article>
+    </div>
+
+    <div class="est-controles">
+      <input type="search" id="est-busca" placeholder="Buscar item…" aria-label="Buscar item" autocomplete="off">
+      <div class="est-chips" role="group" aria-label="Filtrar situação">
+        <button type="button" class="est-chip" data-filtro="" aria-pressed="true">Todos</button>
+        <button type="button" class="est-chip" data-filtro="atencao" aria-pressed="false">Precisa de atenção</button>
+        <button type="button" class="est-chip" data-filtro="zerado" aria-pressed="false">Acabou</button>
+      </div>
+    </div>
+
+    <div id="est-grupos"></div>
+    <details class="est-nao-conferidos" id="est-nao-conferidos" hidden>
+      <summary id="est-nao-conferidos-titulo">Itens não conferidos</summary>
+      <p class="legenda">Estes itens não foram contados na última vez. O valor mostrado é o da contagem anterior e pode estar desatualizado.</p>
+      <div id="est-nao-conferidos-lista"></div>
+    </details>
+  </section>
+
+  <section class="painel" id="est-historico" hidden>
+    <h2 style="margin-top:0">Histórico das contagens</h2>
+    <div class="est-visoes" role="tablist" aria-label="Forma de ver o histórico">
+      <button type="button" role="tab" class="est-visao" data-hist="dia" aria-selected="true">Por dia</button>
+      <button type="button" role="tab" class="est-visao" data-hist="item" aria-selected="false">Por item</button>
+    </div>
+
+    <div id="est-hist-dia"></div>
+
+    <div id="est-hist-item" hidden>
+      <div class="est-matriz-controles">
+        <label for="est-matriz-qtd">Mostrar as últimas</label>
+        <select id="est-matriz-qtd">
+          <option value="7">7 contagens</option>
+          <option value="14">14 contagens</option>
+          <option value="30">30 contagens</option>
+        </select>
+      </div>
+      <p class="legenda">Cada coluna é uma contagem (a mais recente primeiro). <span class="est-leg est-leg--baixo">Laranja</span> = acabando, <span class="est-leg est-leg--zerado">vermelho</span> = acabou, “–” = não conferido.</p>
+      <div class="est-matriz-rolagem" id="est-matriz"></div>
+    </div>
+  </section>
+</main>
+<nav class="tabbar" aria-label="Navegação principal"></nav>
+<div class="menu-mais" id="menu-mais" hidden></div>
+<script type="module" src="js/estoque-cozinha.js"></script>
+<script type="module" src="js/theme.js"></script><script type="module" src="js/pwa.js"></script>
+<script type="module" src="js/nav.js"></script>
+</body>
+</html>
