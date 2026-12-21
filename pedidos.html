@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Pedidos — Gestão FDL</title>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/pedidos.css">
+<meta name="theme-color" content="#171B20">
+<link rel="stylesheet" href="css/theme-dark.css" id="theme-dark-stylesheet" media="not all">
+<script>(function(){try{var p=localStorage.getItem("fdl-theme-preference")||"dark";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.getElementById("theme-dark-stylesheet").media=d?"all":"not all";}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gestão FDL">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body data-pagina-atual="pedidos">
+<header class="topo"><div class="topo-marca">Gestão FDL</div><div class="topo-sub" id="nome-estabelecimento">Carregando…</div></header>
+<main>
+  <div class="ped-cabecalho">
+    <div>
+      <p class="doces-sobretitulo">ENCOMENDAS</p>
+      <h1>Pedidos de salgados e bolos</h1>
+      <p class="legenda">Lance aqui os pedidos anotados no balcão. A gerente vê tudo por dia, semana ou mês.</p>
+    </div>
+    <button type="button" class="btn" id="ped-novo">+ Novo pedido</button>
+  </div>
+
+  <section class="painel" id="ped-form-painel" hidden>
+    <h2 id="ped-form-titulo">Novo pedido</h2>
+    <form id="ped-form" class="ped-form" autocomplete="off">
+      <div class="campo campo--full">
+        <label for="ped-cliente">Nome do cliente</label>
+        <input id="ped-cliente" type="text" maxlength="120" required placeholder="Ex.: Maria Souza">
+      </div>
+      <div class="campo">
+        <label for="ped-data">Data do pedido</label>
+        <input id="ped-data" type="date" required>
+      </div>
+      <div class="campo">
+        <label for="ped-horario">Horário</label>
+        <input id="ped-horario" type="time" required>
+      </div>
+
+      <div class="campo campo--full">
+        <span class="ped-rotulo">Como o cliente recebe?</span>
+        <div class="ped-opcoes" role="radiogroup" aria-label="Retirada ou entrega">
+          <label class="ped-opcao ped-opcao--retirada"><input type="radio" name="ped-tipo" value="retirada" checked><span>🛍️ Cliente retira</span></label>
+          <label class="ped-opcao ped-opcao--entrega"><input type="radio" name="ped-tipo" value="entrega"><span>🚚 Nós levamos</span></label>
+        </div>
+      </div>
+      <div class="campo campo--full" id="ped-endereco-campo" hidden>
+        <label for="ped-endereco">Endereço da entrega</label>
+        <input id="ped-endereco" type="text" maxlength="200" placeholder="Rua, número, bairro">
+      </div>
+
+      <div class="campo campo--full">
+        <span class="ped-rotulo">O que é o pedido?</span>
+        <div class="ped-opcoes" role="radiogroup" aria-label="Tipo de produto">
+          <label class="ped-opcao ped-opcao--salgados"><input type="radio" name="ped-categoria" value="salgados" checked><span>🥟 Salgados</span></label>
+          <label class="ped-opcao ped-opcao--bolos"><input type="radio" name="ped-categoria" value="bolos"><span>🎂 Bolos</span></label>
+          <label class="ped-opcao ped-opcao--ambos"><input type="radio" name="ped-categoria" value="ambos"><span>🥟🎂 Os dois</span></label>
+        </div>
+      </div>
+      <div class="campo campo--full">
+        <label for="ped-itens">Itens e quantidades</label>
+        <textarea id="ped-itens" rows="4" maxlength="1000" required placeholder="Ex.: 100 coxinhas, 50 risoles de queijo&#10;Bolo de chocolate 2 kg, escrever “Parabéns Ana”"></textarea>
+      </div>
+      <div class="campo">
+        <label for="ped-telefone">Telefone (opcional)</label>
+        <input id="ped-telefone" type="tel" inputmode="tel" maxlength="30" placeholder="(00) 00000-0000">
+      </div>
+      <div class="campo">
+        <label for="ped-obs">Observações (opcional)</label>
+        <input id="ped-obs" type="text" maxlength="500" placeholder="Ex.: sinal pago">
+      </div>
+      <div class="campo campo--full ped-form-acoes">
+        <button type="submit" class="btn" id="ped-salvar">Salvar pedido</button>
+        <button type="button" class="btn btn-secundario" id="ped-cancelar-form">Cancelar</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="painel ped-painel-agenda">
+    <div class="ped-visoes" role="tablist" aria-label="Visão do calendário">
+      <button type="button" role="tab" class="ped-visao" data-visao="dia">Dia</button>
+      <button type="button" role="tab" class="ped-visao" data-visao="semana">Semana</button>
+      <button type="button" role="tab" class="ped-visao" data-visao="mes">Mês</button>
+    </div>
+    <div class="ped-navegacao">
+      <button type="button" class="btn btn-secundario ped-nav-btn" id="ped-anterior" aria-label="Período anterior">‹</button>
+      <div class="ped-periodo" id="ped-periodo" aria-live="polite">—</div>
+      <button type="button" class="btn btn-secundario ped-nav-btn" id="ped-proximo" aria-label="Próximo período">›</button>
+      <button type="button" class="btn btn-secundario" id="ped-hoje">Hoje</button>
+    </div>
+
+    <div class="ped-filtros">
+      <div class="campo"><label for="ped-f-categoria">Produto</label>
+        <select id="ped-f-categoria"><option value="">Todos</option><option value="salgados">Só salgados</option><option value="bolos">Só bolos</option></select></div>
+      <div class="campo"><label for="ped-f-tipo">Recebimento</label>
+        <select id="ped-f-tipo"><option value="">Todos</option><option value="retirada">Cliente retira</option><option value="entrega">Nós levamos</option></select></div>
+      <div class="campo"><label for="ped-f-status">Situação</label>
+        <select id="ped-f-status"><option value="">Todos</option><option value="pendente">Pendentes</option><option value="concluido">Concluídos</option></select></div>
+      <div class="campo"><label for="ped-f-busca">Buscar cliente</label>
+        <input id="ped-f-busca" type="search" placeholder="Nome…" autocomplete="off"></div>
+    </div>
+    <label class="ped-check"><input type="checkbox" id="ped-f-cancelados"> Mostrar pedidos cancelados</label>
+
+    <section class="ped-resumo" aria-live="polite">
+      <article><span>Pedidos</span><strong id="ped-r-total">—</strong></article>
+      <article class="ped-resumo--salgados"><span>🥟 Salgados</span><strong id="ped-r-salgados">—</strong></article>
+      <article class="ped-resumo--bolos"><span>🎂 Bolos</span><strong id="ped-r-bolos">—</strong></article>
+      <article class="ped-resumo--entrega"><span>🚚 Entregas</span><strong id="ped-r-entregas">—</strong></article>
+    </section>
+
+    <div id="ped-calendario" hidden></div>
+    <div id="ped-lista-titulo" class="ped-lista-titulo" hidden></div>
+    <div id="ped-lista" class="ped-lista"><p class="mensagem-vazio">Carregando pedidos…</p></div>
+
+    <ul class="ped-legenda" aria-label="Legenda de cores">
+      <li><i class="ped-ponto ped-ponto--salgados"></i> Salgados</li>
+      <li><i class="ped-ponto ped-ponto--bolos"></i> Bolos</li>
+      <li><i class="ped-ponto ped-ponto--ambos"></i> Salgados e bolos</li>
+      <li><span class="ped-tag ped-tag--retirada">🛍️ Retira</span></li>
+      <li><span class="ped-tag ped-tag--entrega">🚚 Levamos</span></li>
+      <li><span class="ped-tag ped-tag--atrasado">Atrasado</span></li>
+    </ul>
+  </section>
+</main>
+<nav class="tabbar" aria-label="Navegação principal"></nav>
+<div class="menu-mais" id="menu-mais" hidden></div>
+<script type="module" src="js/pedidos.js"></script>
+<script type="module" src="js/theme.js"></script><script type="module" src="js/pwa.js"></script>
+<script type="module" src="js/nav.js"></script>
+</body>
+</html>

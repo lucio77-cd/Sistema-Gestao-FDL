@@ -307,3 +307,49 @@ describe("histórico de ofertas da padaria", () => {
     await assertFails(getDoc(doc(dbB, "ofertasPadaria", "oferta-privada")));
   });
 });
+
+describe("pedidos de salgados e bolos", () => {
+  function pedido(estabelecimentoId, overrides = {}) {
+    const agora = Timestamp.now();
+    return {
+      estabelecimentoId,
+      cliente: "Maria Souza",
+      data: "2026-12-24",
+      horario: "14:30",
+      tipo: "retirada",
+      categoria: "salgados",
+      itens: "100 coxinhas",
+      status: "pendente",
+      criadoEm: agora,
+      atualizadoEm: agora,
+      ...overrides
+    };
+  }
+
+  it("permite lançar pedido válido para o próprio estabelecimento", async () => {
+    const db = usuarioA();
+    await assertSucceeds(setDoc(doc(db, "pedidos", "pedido-a"), pedido(estabelecimentoA.id)));
+    await assertSucceeds(setDoc(doc(db, "pedidos", "pedido-entrega"), pedido(estabelecimentoA.id, {
+      tipo: "entrega", categoria: "ambos", endereco: "Rua A, 10", telefone: "(49) 99999-0000", observacoes: "sinal pago"
+    })));
+  });
+
+  it("impede pedido em outro estabelecimento e dados inválidos", async () => {
+    const db = usuarioA();
+    await assertFails(setDoc(doc(db, "pedidos", "pedido-invasor"), pedido(estabelecimentoB.id)));
+    await assertFails(setDoc(doc(db, "pedidos", "pedido-horario"), pedido(estabelecimentoA.id, { horario: "25:99" })));
+    await assertFails(setDoc(doc(db, "pedidos", "pedido-tipo"), pedido(estabelecimentoA.id, { tipo: "correio" })));
+    await assertFails(setDoc(doc(db, "pedidos", "pedido-cliente"), pedido(estabelecimentoA.id, { cliente: "" })));
+    await assertFails(setDoc(doc(db, "pedidos", "pedido-extra"), pedido(estabelecimentoA.id, { campoExtra: 1 })));
+  });
+
+  it("permite editar e cancelar, mas nunca apagar", async () => {
+    const db = usuarioA();
+    const ref = doc(db, "pedidos", "pedido-edicao");
+    await assertSucceeds(setDoc(ref, pedido(estabelecimentoA.id)));
+    await assertSucceeds(updateDoc(ref, { horario: "16:00", itens: "120 coxinhas", atualizadoEm: Timestamp.now() }));
+    await assertSucceeds(updateDoc(ref, { status: "cancelado", atualizadoEm: Timestamp.now() }));
+    await assertFails(updateDoc(ref, { estabelecimentoId: estabelecimentoB.id }));
+    await assertFails(deleteDoc(ref));
+  });
+});

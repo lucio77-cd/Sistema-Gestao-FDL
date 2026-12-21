@@ -550,6 +550,52 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // =========================================================
+    // PEDIDOS (encomendas de salgados e bolos)
+    // =========================================================
+
+    function pedidoValido(data) {
+      return data.keys().hasOnly([
+          'estabelecimentoId', 'cliente', 'data', 'horario', 'tipo',
+          'categoria', 'itens', 'endereco', 'telefone', 'observacoes',
+          'status', 'criadoEm', 'atualizadoEm'
+        ])
+        && data.keys().hasAll([
+          'estabelecimentoId', 'cliente', 'data', 'horario', 'tipo',
+          'categoria', 'itens', 'status'
+        ])
+        && data.cliente is string
+        && data.cliente.size() > 0
+        && data.cliente.size() <= 120
+        && data.data is string
+        && data.data.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && data.horario is string
+        && data.horario.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
+        && data.tipo in ['retirada', 'entrega']
+        && data.categoria in ['salgados', 'bolos', 'ambos']
+        && data.itens is string
+        && data.itens.size() > 0
+        && data.itens.size() <= 1000
+        && textoOpcional(data, 'endereco', 200)
+        && textoOpcional(data, 'telefone', 30)
+        && textoOpcional(data, 'observacoes', 500)
+        && data.status in ['pendente', 'concluido', 'cancelado'];
+    }
+
+    match /pedidos/{id} {
+      allow read: if donoDosDados(resource.data);
+      allow create: if donoDosDados(request.resource.data)
+        && pedidoValido(request.resource.data);
+      allow update: if mesmoEstabelecimento()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'cliente', 'data', 'horario', 'tipo', 'categoria', 'itens',
+          'endereco', 'telefone', 'observacoes', 'status', 'atualizadoEm'
+        ])
+        && pedidoValido(request.resource.data);
+      // Pedidos nunca são apagados: use status "cancelado".
+      allow delete: if false;
+    }
+
     // Nenhuma outra coleção é acessível pelo cliente por padrão.
   }
 }
