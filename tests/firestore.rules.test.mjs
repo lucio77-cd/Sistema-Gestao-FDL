@@ -353,3 +353,14 @@ describe("pedidos de salgados e bolos", () => {
     await assertFails(deleteDoc(ref));
   });
 });
+
+describe("abas do menu desativadas", () => {
+  it("permite o dono desativar abas conhecidas e bloqueia valores inválidos", async () => {
+    const db = usuarioA();
+    const ref = doc(db, "estabelecimentos", estabelecimentoA.id);
+    await assertSucceeds(updateDoc(ref, { abasOcultas: ["perdas", "pedidos"] }));
+    await assertSucceeds(updateDoc(ref, { abasOcultas: [] }));
+    await assertFails(updateDoc(ref, { abasOcultas: ["aba-inventada"] }));
+    await assertFails(updateDoc(ref, { abasOcultas: "perdas" }));
+  });
+});

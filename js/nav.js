@@ -43,6 +43,28 @@ const SECUNDARIOS = [
   ["configuracoes.html", "configuracoes", "Configurações", "configuracoes"]
 ];
 
+// ---------- Abas ativas/desativadas ----------
+// As abas desativadas somem do menu. A lista fica salva no estabelecimento
+// (vale para todos os aparelhos) e uma cópia neste aparelho evita "piscar" ao abrir.
+const CHAVE_ABAS = "fdl-abas-ocultas";
+const FIXAS = ["dashboard", "configuracoes"]; // Início e Configurações nunca somem
+
+export const ABAS = [...PRINCIPAIS, ...SECUNDARIOS]
+  .filter(([, id]) => !FIXAS.includes(id))
+  .map(([href, id, rotulo]) => ({ id, rotulo, href }));
+
+export function abasOcultas() {
+  try {
+    const lista = JSON.parse(localStorage.getItem(CHAVE_ABAS) || "[]");
+    return Array.isArray(lista) ? lista.filter((x) => typeof x === "string") : [];
+  } catch { return []; }
+}
+
+export function guardarAbasOcultas(lista) {
+  try { localStorage.setItem(CHAVE_ABAS, JSON.stringify(lista)); } catch { /* sem armazenamento */ }
+  window.dispatchEvent(new Event("fdl:abas"));
+}
+
 function icone(nome) {
   return '<svg class="nav-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONES[nome] + '</svg>';
 }
@@ -57,13 +79,17 @@ function criarLink([href, pagina, rotulo, simbolo], classe) {
   return a;
 }
 
+let ouvinteDocumento = null;
+
 export function iniciarNavegacao() {
+  const ocultas = new Set(abasOcultas());
+  const visivel = ([, id]) => FIXAS.includes(id) || !ocultas.has(id);
   const paginaAtual = document.body.dataset.paginaAtual || "";
   const barra = document.querySelector(".tabbar");
   const menu = document.getElementById("menu-mais");
   if (!barra || !menu) return;
 
-  const links = PRINCIPAIS.map(item => criarLink(item, "tabbar-item"));
+  const links = PRINCIPAIS.filter(visivel).map(item => criarLink(item, "tabbar-item"));
   const mais = document.createElement("button");
   mais.type = "button";
   mais.className = "tabbar-item";
@@ -73,7 +99,7 @@ export function iniciarNavegacao() {
   mais.innerHTML = icone("mais") + '<span class="nav-rotulo">Mais</span>';
   barra.replaceChildren(...links, mais);
 
-  const itens = SECUNDARIOS.map(item => criarLink(item, "menu-mais-item"));
+  const itens = SECUNDARIOS.filter(visivel).map(item => criarLink(item, "menu-mais-item"));
   const sairLink = document.createElement("a");
   sairLink.href = "#";
   sairLink.id = "link-sair";
@@ -96,16 +122,19 @@ export function iniciarNavegacao() {
     menu.hidden = !menu.hidden;
     mais.setAttribute("aria-expanded", String(!menu.hidden));
   });
-  document.addEventListener("click", evento => {
+  if (ouvinteDocumento) document.removeEventListener("click", ouvinteDocumento);
+  ouvinteDocumento = evento => {
     if (!menu.hidden && !menu.contains(evento.target) && !mais.contains(evento.target)) {
       menu.hidden = true;
       mais.setAttribute("aria-expanded", "false");
     }
-  });
+  };
+  document.addEventListener("click", ouvinteDocumento);
   sairLink.addEventListener("click", evento => {
     evento.preventDefault();
     sair().catch(erro => console.error("Falha ao sair:", erro));
   });
 }
 
+window.addEventListener("fdl:abas", () => iniciarNavegacao());
 iniciarNavegacao();

@@ -33,6 +33,18 @@ async function obterEstabelecimento(uid) {
   return { id: estabelecimentoDoc.id, ...estabelecimentoDoc.data() };
 }
 
+// Abas desativadas em Configurações valem para todos os aparelhos: o valor salvo
+// no estabelecimento é copiado para cá e o menu se atualiza se mudou.
+function sincronizarAbas(lista) {
+  if (!Array.isArray(lista)) return;
+  const novo = JSON.stringify(lista.filter((x) => typeof x === "string"));
+  try {
+    if (localStorage.getItem("fdl-abas-ocultas") === novo) return;
+    localStorage.setItem("fdl-abas-ocultas", novo);
+    window.dispatchEvent(new Event("fdl:abas"));
+  } catch { /* sem armazenamento: o menu usa o padrão */ }
+}
+
 export function protegerPagina(callback) {
   onAuthStateChanged(auth, async (user) => {
     if (!user) {
@@ -42,6 +54,7 @@ export function protegerPagina(callback) {
     }
     try {
       const estabelecimento = await obterEstabelecimento(user.uid);
+      sincronizarAbas(estabelecimento.abasOcultas);
       await callback({ user, estabelecimento });
       // Aviso de novidades (só nas 3 primeiras entradas de cada aparelho).
       // Carregado sob demanda e nunca atrapalha a página se falhar.

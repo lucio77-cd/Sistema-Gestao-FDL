@@ -73,7 +73,7 @@ service cloud.firestore {
         && resource.data.ownerId == request.auth.uid
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'nome', 'diasAlertaPadrao', 'baixaAutomaticaAtiva', 'ultimaVistoria'
+          'nome', 'diasAlertaPadrao', 'baixaAutomaticaAtiva', 'ultimaVistoria', 'abasOcultas'
         ])
         && request.resource.data.nome is string
         && request.resource.data.nome.size() > 0
@@ -82,7 +82,16 @@ service cloud.firestore {
         && (!('baixaAutomaticaAtiva' in request.resource.data)
           || request.resource.data.baixaAutomaticaAtiva is bool)
         && (!('ultimaVistoria' in request.resource.data)
-          || request.resource.data.ultimaVistoria is timestamp);
+          || request.resource.data.ultimaVistoria is timestamp)
+        // Abas do menu desativadas em Configurações (ids das páginas).
+        && (!('abasOcultas' in request.resource.data)
+          || (request.resource.data.abasOcultas is list
+            && request.resource.data.abasOcultas.size() <= 20
+            && request.resource.data.abasOcultas.hasOnly([
+              'estoque', 'bebidas', 'validade-doces', 'ofertas-padaria',
+              'pedidos', 'vistoria', 'promocoes', 'perdas', 'produtos',
+              'graficos', 'estoque-cozinha', 'cozinha'
+            ])));
     }
 
     // =========================================================
