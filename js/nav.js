@@ -80,6 +80,9 @@ export function iniciarNavegacao() {
   sairLink.className = "menu-mais-item menu-mais-sair";
   sairLink.innerHTML = icone("sair") + '<span class="nav-rotulo">Sair</span>';
   menu.replaceChildren(...itens, sairLink);
+  // O CSS do menu lateral (telas grandes) espera o submenu dentro da barra de navegação;
+  // no celular ele continua abrindo pelo botão "Mais".
+  barra.appendChild(menu);
 
   document.querySelectorAll("[data-pagina]").forEach(el => {
     if (el.dataset.pagina === paginaAtual) {
