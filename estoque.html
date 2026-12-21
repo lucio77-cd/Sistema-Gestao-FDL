@@ -34,6 +34,13 @@
 .estoque-status-salvo{font-size:.75rem;color:var(--cor-destaque,#34785f);margin-top:4px}
 @media(max-width:760px){.estoque-totais{grid-template-columns:1fr 1fr}.estoque-total-geral{grid-column:1/-1}.estoque-produto-linha{grid-template-columns:1fr 1fr}.estoque-produto-nome{grid-column:1/-1}.estoque-produto-linha .btn{grid-column:1/-1;width:100%}}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gestão FDL">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body data-pagina-atual="estoque">
 <header class="topo"><div class="topo-marca">Gestão FDL</div><div class="topo-sub" id="nome-estabelecimento">Carregando…</div></header>
@@ -90,7 +97,7 @@
 </main>
 
 <script type="module" src="js/estoque.js"></script>
-  <script type="module" src="js/theme.js"></script>
+  <script type="module" src="js/theme.js"></script><script type="module" src="js/pwa.js"></script>
   <script type="module" src="js/nav.js"></script>
 </body>
 </html>

@@ -32,6 +32,13 @@
 @media(max-width:600px){.oferta-resumo{gap:.45rem}.oferta-resumo article{padding:.7rem .55rem}.oferta-resumo span{font-size:.68rem}.oferta-resumo strong{font-size:1.35rem}.oferta-form-grid{grid-template-columns:1fr}.oferta-form-grid .campo--full{grid-column:auto}.oferta-cabecalho{align-items:flex-start}.oferta-icone{width:52px;height:52px;font-size:1.6rem}.oferta-item{align-items:flex-start}.oferta-item-acoes{flex-direction:column;gap:.25rem}}
 </style>
 <script>(function(){try{var p=localStorage.getItem("fdl-theme-preference")||"dark";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.getElementById("theme-dark-stylesheet").media=d?"all":"not all";}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gestão FDL">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body data-pagina-atual="ofertas-padaria">
 <header class="topo"><div class="topo-marca">Gestão FDL</div><div class="topo-sub" id="nome-estabelecimento">Carregando…</div></header>
@@ -91,7 +98,7 @@
 <div class="menu-mais" id="menu-mais" hidden><a href="ofertas-padaria.html" data-pagina="ofertas-padaria">Ofertas da padaria</a><a href="produtos.html" data-pagina="produtos">Produtos</a><a href="configuracoes.html" data-pagina="configuracoes">Configurações</a><a href="#" id="link-sair">Sair</a></div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script type="module" src="js/ofertas-padaria.js"></script>
-<script type="module" src="js/theme.js"></script>
+<script type="module" src="js/theme.js"></script><script type="module" src="js/pwa.js"></script>
   <script type="module" src="js/nav.js"></script>
 </body>
 </html>

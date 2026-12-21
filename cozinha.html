@@ -11,6 +11,13 @@
 <meta name="theme-color" content="#171B20" />
 <link rel="stylesheet" href="css/theme-dark.css" id="theme-dark-stylesheet" media="not all" />
 <script>(function(){try{var p=localStorage.getItem("fdl-theme-preference")||"dark";var d=p==="dark"||(p==="system"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";var s=document.getElementById("theme-dark-stylesheet");if(s)s.media=d?"all":"not all";}catch(_){document.documentElement.dataset.theme="dark";}})();</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gestão FDL">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body data-pagina-atual="cozinha">
   <header class="topo">
@@ -252,7 +259,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <script type="module" src="js/cozinha.js"></script>
-  <script type="module" src="js/theme.js"></script>
+  <script type="module" src="js/theme.js"></script><script type="module" src="js/pwa.js"></script>
   <script type="module" src="js/nav.js"></script>
 </body>
 </html>

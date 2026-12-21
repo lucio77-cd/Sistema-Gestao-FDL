@@ -6,6 +6,13 @@
 <link rel="stylesheet" href="css/styles.css"><meta name="theme-color" content="#171B20">
 <link rel="stylesheet" href="css/theme-dark.css" id="theme-dark-stylesheet" media="not all">
 <script>(function(){try{var p=localStorage.getItem("fdl-theme-preference")||"dark";var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";document.getElementById("theme-dark-stylesheet").media=d?"all":"not all";}catch(e){document.documentElement.dataset.theme="dark";}})();</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gestão FDL">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body data-pagina-atual="bebidas">
 <header class="topo"><div class="topo-marca">Gestão FDL</div><div class="topo-sub" id="nome-estabelecimento">Carregando…</div></header>
@@ -46,6 +53,6 @@
 <button type="button" class="tabbar-item" id="btn-mais" aria-haspopup="true" aria-expanded="false"><span>•••</span><span>Mais</span></button>
 </nav>
 <div class="menu-mais" id="menu-mais" hidden><a href="configuracoes.html" data-pagina="configuracoes">Configurações</a><a href="#" id="link-sair">Sair</a></div>
-<script type="module" src="js/bebidas.js"></script><script type="module" src="js/theme.js"></script>
+<script type="module" src="js/bebidas.js"></script><script type="module" src="js/theme.js"></script><script type="module" src="js/pwa.js"></script>
   <script type="module" src="js/nav.js"></script>
 </body></html>
