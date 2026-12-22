@@ -81,6 +81,29 @@ function criarLink([href, pagina, rotulo, simbolo], classe) {
 
 let ouvinteDocumento = null;
 
+// Logo da Padaria da Cris no cabeçalho (celular) e no topo do menu lateral (computador).
+function inserirMarca(barra) {
+  const topo = document.querySelector(".topo");
+  if (topo && !topo.querySelector(".marca-logo")) {
+    const img = document.createElement("img");
+    img.className = "marca-logo";
+    img.src = "img/logo-padaria.png";
+    img.alt = "Padaria da Cris";
+    img.width = 44; img.height = 44;
+    const texto = document.createElement("div");
+    texto.className = "topo-texto";
+    texto.append(...topo.childNodes);
+    topo.append(img, texto);
+  }
+  if (barra && !barra.querySelector(".nav-marca")) {
+    const a = document.createElement("a");
+    a.className = "nav-marca";
+    a.href = "index.html";
+    a.innerHTML = '<img class="marca-logo" src="img/logo-padaria.png" alt="Padaria da Cris" width="56" height="56"><span><strong>Padaria da Cris</strong><small>GESTÃO FDL</small></span>';
+    barra.prepend(a);
+  }
+}
+
 export function iniciarNavegacao() {
   const ocultas = new Set(abasOcultas());
   const visivel = ([, id]) => FIXAS.includes(id) || !ocultas.has(id);
@@ -98,6 +121,7 @@ export function iniciarNavegacao() {
   mais.setAttribute("aria-expanded", "false");
   mais.innerHTML = icone("mais") + '<span class="nav-rotulo">Mais</span>';
   barra.replaceChildren(...links, mais);
+  inserirMarca(barra);
 
   const itens = SECUNDARIOS.filter(visivel).map(item => criarLink(item, "menu-mais-item"));
   const sairLink = document.createElement("a");

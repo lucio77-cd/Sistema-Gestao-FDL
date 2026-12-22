@@ -2,7 +2,7 @@
 const ESTILO = `
 .pwa-instalar{position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;display:flex;gap:6px;align-items:center;background:#22A06B;color:#fff;border:0;border-radius:999px;padding:11px 18px;font:600 15px/1 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer}
 .pwa-instalar:active{transform:scale(.97)}
-.pwa-ios{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:61;background:#fff;color:#171B20;border-radius:14px;padding:14px 16px;font:15px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.pwa-ios{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:61;background:#fff;color:#1C1718;border-radius:14px;padding:14px 16px;font:15px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 .pwa-ios button{margin-top:8px;border:0;background:#22A06B;color:#fff;border-radius:8px;padding:8px 14px;font:600 14px system-ui,sans-serif}
 `;
 

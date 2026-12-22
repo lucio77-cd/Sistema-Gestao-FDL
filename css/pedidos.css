@@ -5,7 +5,7 @@
   --ped-retira:#17647f;--ped-retira-bg:#dcf0f7;
   --ped-entrega:#5a3d7a;--ped-entrega-bg:#ece4f4;
   --ped-atrasado:#a83232;--ped-atrasado-bg:#f6dede;
-  --ped-hoje:#235571;
+  --ped-hoje:#8A5A1B;
 }
 :root[data-theme="dark"]{
   --ped-salgados:#F2A33A;--ped-salgados-bg:#3d2e16;
@@ -13,7 +13,7 @@
   --ped-retira:#6CC3DE;--ped-retira-bg:#1f3640;
   --ped-entrega:#B49AD8;--ped-entrega-bg:#32284a;
   --ped-atrasado:#E07878;--ped-atrasado-bg:#432626;
-  --ped-hoje:#4C9B78;
+  --ped-hoje:#B7791F;
 }
 
 .ped-cabecalho{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1rem}
@@ -76,7 +76,7 @@
 .ped-chip{min-width:1.45em;padding:.05em .3em;border-radius:999px;color:#fff;font-size:.72rem;font-weight:800;line-height:1.35;font-variant-numeric:tabular-nums}
 .ped-chip--salgados{background:var(--ped-salgados)}
 .ped-chip--bolos{background:var(--ped-bolos)}
-:root[data-theme="dark"] .ped-chip{color:#171B20}
+:root[data-theme="dark"] .ped-chip{color:#1C1718}
 .ped-dia-atraso{position:absolute;top:3px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--ped-atrasado)}
 
 /* Lista de pedidos */

@@ -5,7 +5,7 @@ function isDark(value){if(value==="dark")return true;if(value==="light")return f
 export function applyTheme(value=getThemePreference()){
  const dark=isDark(value);document.documentElement.dataset.theme=dark?"dark":"light";
  const sheet=document.getElementById("theme-dark-stylesheet");if(sheet)sheet.media=dark?"all":"not all";
- const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=dark?"#171B20":"#F4F6F7";
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=dark?"#1C1718":"#3A2A26";
 }
 export function setThemePreference(value){if(!VALUES.includes(value))return;try{localStorage.setItem(KEY,value);}catch(error){console.warn("Não foi possível salvar a aparência.",error);}applyTheme(value);}
 applyTheme();

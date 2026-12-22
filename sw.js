@@ -1,11 +1,11 @@
 // Service worker do Gestão FDL.
 // Estratégia: o app (HTML/CSS/JS) abre rápido do cache e se atualiza em segundo plano;
 // dados do Firebase/Firestore NUNCA passam por aqui (sempre vão direto à rede).
-const VERSAO = "fdl-v1";
+const VERSAO = "fdl-v2";
 const NUCLEO = [
   "./", "index.html", "login.html", "css/styles.css", "css/theme-dark.css",
   "js/theme.js", "js/pwa.js", "manifest.webmanifest",
-  "icons/icon-192.png", "icons/icon-512.png"
+  "icons/icon-192.png", "icons/icon-512.png", "img/logo-padaria.png"
 ];
 
 self.addEventListener("install", (evento) => {
